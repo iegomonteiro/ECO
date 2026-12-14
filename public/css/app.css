@@ -276,3 +276,11 @@ body { padding-bottom: 104px; }
   .passos { padding: 20px 20px 20px 40px; }
   .solta { padding: 20px; }
 }
+
+/* correcao: nada estoura a largura do celular */
+html, body { overflow-x: hidden; }
+.calor { grid-template-columns: 30px repeat(24, minmax(0, 1fr)); gap: 2px; max-width: 100%; }
+.calor .c { min-width: 0; }
+.calor .rot { font-size: 11px; overflow: hidden; }
+.meses { gap: 1px; overflow: hidden; }
+.meses i { flex: 1 1 0; min-width: 0; }
