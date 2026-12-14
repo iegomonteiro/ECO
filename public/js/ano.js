@@ -11,6 +11,7 @@
   ];
   let periodo = PERIODOS[2];
   let recentes = null;
+  let dadosAno = null; // artistas/faixas/gêneros do período, para os cartões
 
   const ERROS = {
     sem_client_id: 'O servidor não achou o SPOTIFY_CLIENT_ID. Crie o arquivo .env (veja o README) e reinicie com "npm start".',
@@ -164,6 +165,7 @@
       renderArtistas(artistas);
       renderFaixas(faixas);
       renderGeneros(artistas);
+      dadosAno = { artistas, faixas };
       publicarDados(artistas);
     } catch (e) {
       tratarErro(e);
@@ -196,7 +198,58 @@
     );
   }
 
+
+  // ---------- cartões compartilháveis ----------
+  // Sem total de horas, esquecidas e fases nesta fonte: a coleção esconde
+  // os cartões sem dados e o Resumo usa foto, nome e gêneros.
+  function abrirCartoes() {
+    if (!dadosAno || !window.EcoCartoes) {
+      aviso('Conecte o Spotify e espere os dados carregarem para montar seus cartões.');
+      return;
+    }
+    const { artistas, faixas } = dadosAno;
+    const pesos = new Map();
+    artistas.items.forEach((a, i) => {
+      for (const g of a.genres || []) pesos.set(g, (pesos.get(g) || 0) + (artistas.items.length - i));
+    });
+    const albunsVistos = new Set();
+    const topAlbuns = [];
+    for (const t of faixas.items) {
+      if (!t.album || albunsVistos.has(t.album.name)) continue;
+      albunsVistos.add(t.album.name);
+      topAlbuns.push({
+        nome: t.album.name,
+        artista: t.artists.map((a) => a.name).join(', '),
+        sub: t.artists.map((a) => a.name).join(', '),
+        imagem: foto(t.album.images, 300),
+      });
+      if (topAlbuns.length >= 5) break;
+    }
+    window.EcoCartoes.abrir({
+      periodo: periodo.id === 'long_term' ? 'Últimos 12 meses' : periodo.rotulo,
+      totalHoras: null,
+      linhaResumo: null,
+      generos: [...pesos.entries()].sort((a, b) => b[1] - a[1]).map(([nome, peso]) => ({ nome, peso })),
+      topArtistas: artistas.items.slice(0, 5).map((a) => ({
+        nome: a.name,
+        sub: (a.genres || []).slice(0, 2).join(', ') || periodo.frase,
+        imagem: foto(a.images, 300),
+      })),
+      topMusicas: faixas.items.slice(0, 5).map((t) => ({
+        nome: t.name,
+        artista: t.artists.map((a) => a.name).join(', '),
+        sub: `${t.artists.map((a) => a.name).join(', ')} · ${t.album ? t.album.name : ''}`,
+        imagem: foto(t.album && t.album.images, 300),
+      })),
+      topAlbuns,
+      esquecidas: [],
+      fases: [],
+    });
+  }
+
   async function iniciar() {
+    const btnCartao = $('#cartao');
+    if (btnCartao) btnCartao.addEventListener('click', abrirCartoes);
     const erro = new URLSearchParams(location.search).get('erro');
     let status;
     try {

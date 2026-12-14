@@ -645,115 +645,54 @@
     carregarImagens(esquecidas, 'faixas');
   }
 
-  // ---------- cartão compartilhável ----------
-  function baixarCartao() {
-    if (!resultado) return;
+  // ---------- cartões compartilháveis ----------
+  // A coleção animada vive em cartoes.js; aqui só montamos os dados reais e
+  // resolvemos as imagens com o mesmo match v4 dos Favoritos.
+  async function buscarImagemCartao(item, tipo) {
+    const cache = lerCacheImagens();
+    const chave = chaveImagem(item, tipo);
+    if (chave in cache) return cache[chave];
+    const url = tipo === 'artistas' ? await buscarFotoArtista(item.nome) : await buscarCapa(item, tipo);
+    cache[chave] = url;
+    salvarCacheImagens();
+    return url;
+  }
+
+  function abrirCartoes() {
+    if (!resultado || !window.EcoCartoes) return;
     const r = resultado;
-    const W = 1080;
-    const H = 1920;
-    const tela = document.createElement('canvas');
-    tela.width = W;
-    tela.height = H;
-    const g = tela.getContext('2d');
-
-    const fundo = g.createLinearGradient(0, 0, 0, H);
-    fundo.addColorStop(0, '#10251a');
-    fundo.addColorStop(0.55, '#080a09');
-    fundo.addColorStop(1, '#080a09');
-    g.fillStyle = fundo;
-    g.fillRect(0, 0, W, H);
-
-    const margem = 80;
-    const largura = W - margem * 2;
-    const cortar = (texto, max) => {
-      let s = String(texto || '');
-      while (s.length > 1 && g.measureText(s).width > max) s = s.slice(0, -1);
-      return s === String(texto || '') ? s : s.trimEnd() + '…';
-    };
-
-    g.fillStyle = '#b5ff70';
-    g.font = '800 44px Inter, system-ui, sans-serif';
-    g.fillText('E C O', margem, 150);
-    g.fillStyle = '#9fa6a1';
-    g.font = '500 30px Inter, system-ui, sans-serif';
-    g.fillText('seu gosto musical, em eco', margem, 205);
-
-    const horasTotal = Math.round(r.totalMs / 3600000);
-    g.fillStyle = '#d7d5df';
-    g.font = '800 190px Inter, system-ui, sans-serif';
-    g.fillText(num(horasTotal), margem, 470);
-    g.font = '600 52px Inter, system-ui, sans-serif';
-    g.fillText('horas de música', margem, 545);
-    g.fillStyle = '#9fa6a1';
-    g.font = '400 36px Inter, system-ui, sans-serif';
-    g.fillText(`${A.dataExtenso(r.primeiroDia)} — ${A.dataExtenso(r.ultimoDia)}`, margem, 610);
-
-    // Código de barras: uma linha por dia.
-    const topoCodigo = 700;
-    const alturaCodigo = 480;
-    const serie = r.serie;
-    const passo = Math.max(1, Math.ceil(serie.length / largura));
-    const cols = [];
-    for (let i = 0; i < serie.length; i += passo) {
-      let melhor = serie[i];
-      for (let j = i; j < Math.min(i + passo, serie.length); j++) if (serie[j].ms > melhor.ms) melhor = serie[j];
-      cols.push(melhor);
-    }
-    const ordenados = cols.map((c) => c.ms).sort((a, b) => a - b);
-    const teto = ordenados[Math.floor(ordenados.length * 0.97)] || 1;
-    const lc = largura / cols.length;
-    cols.forEach((c, i) => {
-      const h = Math.max(c.ms > 0 ? 6 : 2, Math.min(1, c.ms / teto) * alturaCodigo);
-      g.fillStyle = c.ms > 0 ? cor(c.artista, 60) : 'rgba(143,152,171,0.25)';
-      g.fillRect(margem + i * lc, topoCodigo + alturaCodigo - h, Math.max(lc - (lc > 3 ? 1 : 0), 1), h);
+    const porMs = (lista) => [...lista].sort((a, b) => b.ms - a.ms);
+    window.EcoCartoes.abrir({
+      periodo: 'Toda a vida',
+      totalHoras: Math.round(r.totalMs / 3600000),
+      linhaResumo: `${num(r.total)} reproduções · ${num(r.artistas.length)} artistas · ${num(r.diasComMusica)} dias com música`,
+      sequencia: r.recordes.sequencia.n,
+      horaFavorita: r.recordes.horaFavorita,
+      generos: [],
+      topArtistas: porMs(r.artistas).slice(0, 5).map((a) => ({
+        nome: a.nome,
+        sub: `${horas(a.ms)} · ${num(a.plays)} reproduções`,
+      })),
+      topMusicas: porMs(r.faixas).slice(0, 5).map((f) => ({
+        nome: f.nome,
+        artista: f.artista,
+        sub: `${f.artista} · ${num(f.plays)} reproduções`,
+      })),
+      topAlbuns: porMs(r.albuns).slice(0, 5).map((a) => ({
+        nome: a.nome,
+        artista: a.artista,
+        sub: `${a.artista} · ${horas(a.ms)}`,
+      })),
+      esquecidas: (window.__ecoEsquecidas || []).slice(0, 5).map((f) => ({
+        nome: f.nome,
+        artista: f.artista,
+        sub: `${f.artista} · última vez em ${A.dataExtenso(f.ultimoDia)} · ${num(f.plays)} vezes`,
+      })),
+      fases: [...r.anos].sort((a, b) => a.ano - b.ano).slice(-8)
+        .filter((a) => a.top && a.top[0])
+        .map((a) => ({ ano: a.ano, nome: a.top[0].nome, sub: horas(a.top[0].ms) })),
+      buscarImagem: buscarImagemCartao,
     });
-    g.fillStyle = '#9fa6a1';
-    g.font = '400 30px Inter, system-ui, sans-serif';
-    g.fillText('Cada linha é um dia da minha vida.', margem, topoCodigo + alturaCodigo + 55);
-
-    const topArtista = [...r.artistas].sort((a, b) => b.ms - a.ms)[0];
-    let y = topoCodigo + alturaCodigo + 170;
-    g.fillStyle = '#b5ff70';
-    g.font = '600 30px Inter, system-ui, sans-serif';
-    g.fillText('ARTISTA Nº 1', margem, y);
-    g.fillStyle = '#d7d5df';
-    g.font = '800 76px Inter, system-ui, sans-serif';
-    g.fillText(cortar(topArtista ? topArtista.nome : '', largura), margem, y + 90);
-    if (topArtista) {
-      g.fillStyle = '#9fa6a1';
-      g.font = '400 36px Inter, system-ui, sans-serif';
-      g.fillText(`${horas(topArtista.ms)} ouvindo`, margem, y + 150);
-    }
-
-    y += 270;
-    g.fillStyle = '#b5ff70';
-    g.font = '600 30px Inter, system-ui, sans-serif';
-    g.fillText('MÚSICA MAIS REPETIDA', margem, y);
-    g.fillStyle = '#d7d5df';
-    g.font = '800 58px Inter, system-ui, sans-serif';
-    g.fillText(cortar(r.recordes.repetida.nome, largura), margem, y + 78);
-    g.fillStyle = '#9fa6a1';
-    g.font = '400 36px Inter, system-ui, sans-serif';
-    g.fillText(cortar(`${r.recordes.repetida.artista} · ${num(r.recordes.repetida.plays)} vezes`, largura), margem, y + 135);
-
-    g.fillStyle = '#9fa6a1';
-    g.font = '400 32px Inter, system-ui, sans-serif';
-    g.fillText(cortar(`${num(r.total)} reproduções · ${num(r.artistas.length)} artistas · ${num(r.diasComMusica)} dias com música`, largura), margem, H - 130);
-    g.fillStyle = '#b5ff70';
-    g.font = '600 32px Inter, system-ui, sans-serif';
-    g.fillText(cortar('Feito com o Eco · meu histórico ficou no meu navegador.', largura), margem, H - 75);
-
-    tela.toBlob((blob) => {
-      if (!blob) return avisar('Não consegui gerar o cartão neste navegador.');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'eco-meu-cartao.png';
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-    }, 'image/png');
   }
 
   // ---------- dados para o resumo e o chat ----------
@@ -795,7 +734,7 @@
     $('#escolher').addEventListener('click', () => seletor.click());
     seletor.addEventListener('change', () => seletor.files.length && lerArquivos([...seletor.files]));
     $('#demo').addEventListener('click', () => abrir(window.gerarDemo(), true));
-    $('#cartao').addEventListener('click', baixarCartao);
+    $('#cartao').addEventListener('click', abrirCartoes);
     $('#apagar').addEventListener('click', () => { fecharAjustes(); apagarGuardado(); });
 
     const folha = $('#folha-ajustes');

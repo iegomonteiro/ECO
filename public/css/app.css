@@ -284,3 +284,30 @@ html, body { overflow-x: hidden; }
 .calor .rot { font-size: 11px; overflow: hidden; }
 .meses { gap: 1px; overflow: hidden; }
 .meses i { flex: 1 1 0; min-width: 0; }
+
+/* coleção de cartões animados: folha "Meus cartões" */
+.folha-cartoes { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 31; width: min(720px, 100vw); max-height: 94dvh; overflow: auto; background: #0c1710; border: 1px solid var(--linha); border-bottom: 0; border-radius: 28px 28px 0 0; padding: 20px 22px calc(28px + env(safe-area-inset-bottom)); box-shadow: 0 -24px 70px rgba(0,0,0,.6); }
+.folha-cartoes::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 99px; background: var(--linha); margin: 0 auto 16px; }
+.folha-cartoes .folha-topo { margin-bottom: 16px; }
+.cartoes-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.cartoes-chips::-webkit-scrollbar { display: none; }
+.cartoes-chips button { flex: none; border: 1px solid var(--linha); background: transparent; color: var(--apagado); border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cartoes-chips button[aria-pressed='true'] { background: var(--menta); border-color: var(--menta); color: #06130c; }
+.cartoes-palco { display: grid; justify-items: center; margin-top: 16px; }
+.cartoes-tela { width: min(72vw, 330px); aspect-ratio: 9 / 16; height: auto; border-radius: 24px; border: 1px solid var(--linha); box-shadow: 0 24px 60px rgba(0,0,0,.55); background: #080a09; }
+.cartoes-controles { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; }
+.cartoes-btn-pequeno { padding: 10px 16px; font-size: 13.5px; }
+.cartoes-btn-pequeno[aria-pressed='false'] { color: var(--apagado); }
+.cartoes-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.cartoes-acoes .btn { width: 100%; text-align: center; padding: 16px 12px; }
+.cartoes-acoes .btn:disabled, .cartoes-controles .btn:disabled { opacity: .55; cursor: wait; }
+.cartoes-status { min-height: 22px; margin-top: 14px; text-align: center; color: var(--apagado); font-size: 14px; }
+.cartoes-nota { margin-top: 6px; text-align: center; color: var(--apagado); font-size: 12.5px; line-height: 1.5; }
+@media (min-width: 900px) {
+  .cartoes-tela { width: 360px; }
+  .folha-cartoes { border-radius: 28px; bottom: 24px; border-bottom: 1px solid var(--linha); }
+}
+@media (max-width: 520px) {
+  .folha-cartoes { padding: 16px 18px calc(24px + env(safe-area-inset-bottom)); }
+  .cartoes-tela { width: min(76vw, 320px); }
+}
