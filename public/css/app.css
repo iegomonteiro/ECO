@@ -76,3 +76,137 @@ body { padding-bottom: 104px; }
   .bloco { padding: 18px; }
   .abas button, .abas a { padding: 10px 12px; }
 }
+
+/* ---------- polimento de espaçamento ----------
+   Escala única: 8 / 12 / 16 / 24 / 32 / 48px.
+   Só respiro e alinhamento; estrutura, textos e cores intactos. */
+:root {
+  --e1: 8px;
+  --e2: 12px;
+  --e3: 16px;
+  --e4: 24px;
+  --e5: 32px;
+  --e6: 48px;
+}
+body { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+main.wrap { padding-bottom: var(--e5); }
+
+/* ritmo vertical das páginas e seções */
+.pagina { padding: var(--e5) 0 var(--e4); }
+.pagina .lead { margin-top: var(--e3); line-height: 1.6; }
+.hero { padding: var(--e5) 0 var(--e2); }
+.hero p { margin-top: var(--e3); line-height: 1.6; }
+.hero .codigo { margin-top: var(--e5); }
+.portas { gap: var(--e3); margin-top: var(--e5); padding-bottom: var(--e4); }
+.porta { gap: var(--e3); padding: var(--e4); }
+.porta p { margin-top: var(--e1); line-height: 1.55; }
+.bloco { margin-top: var(--e4); padding: var(--e4); }
+.bloco h2 { line-height: 1.12; }
+.bloco .nota { margin-top: var(--e2); line-height: 1.6; }
+.passos { margin-top: var(--e4); gap: var(--e2); line-height: 1.6; }
+.solta { margin-top: var(--e5); gap: var(--e3); padding: var(--e4); }
+.solta .acoes { gap: var(--e2); }
+.privacidade { line-height: 1.6; }
+.aviso { margin-top: var(--e4); padding: var(--e3); line-height: 1.55; }
+
+/* início do histórico: número, resumo e código de barras respirando */
+#inicio-resumo { margin-top: var(--e4); }
+.numero-grande small { margin-top: var(--e2); }
+.resumo { margin-top: var(--e4); line-height: 1.08; }
+.resumo-sub { margin-top: var(--e2); line-height: 1.6; }
+.faixa-codigo { margin-top: var(--e5); }
+#codigo { display: block; width: 100%; }
+.legenda { margin-top: var(--e3); line-height: 1.6; max-width: 64ch; }
+
+/* ferramentas do início: um cartão só, grade alinhada */
+#painel [data-aba='inicio'] .ferramentas {
+  margin-top: var(--e5) !important;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e2);
+  align-items: stretch;
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 24px;
+  padding: var(--e4);
+}
+#painel [data-aba='inicio'] .ferramentas label {
+  grid-column: 1 / -1;
+  margin-bottom: var(--e1);
+  font-weight: 600;
+}
+#painel [data-aba='inicio'] .ferramentas .campo {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  padding: 0 var(--e3);
+  border-radius: 16px;
+}
+#painel [data-aba='inicio'] .ferramentas .btn {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--e2) var(--e3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+}
+#painel [data-aba='inicio'] .ferramentas #cartao,
+#painel [data-aba='inicio'] .ferramentas #apagar { grid-column: 1 / -1; }
+
+/* ferramentas das outras abas: mesmo gap, mesma altura */
+.bloco .ferramentas { gap: var(--e2); margin: var(--e4) 0 var(--e3); }
+.ferramentas .seg button { min-height: 44px; padding: var(--e2) var(--e3); }
+.ferramentas .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* listas e gráficos */
+.lista { margin-top: var(--e3); }
+.item { gap: var(--e2); padding: var(--e2) var(--e1); }
+.item .sub { margin-top: 2px; line-height: 1.45; }
+.barras-genero { gap: var(--e2); margin-top: var(--e4); }
+.genero { gap: var(--e3); }
+#anos-lista { margin-top: var(--e3) !important; }
+.ano { gap: var(--e4); padding: var(--e3) 0; }
+.meses { margin-top: var(--e4); }
+.eixo { margin-top: var(--e1); }
+.calor { margin-top: var(--e4); }
+.recordes { gap: var(--e5) var(--e4); margin-top: var(--e4); }
+.recordes dd { margin-top: var(--e1); }
+.recordes dd small { margin-top: var(--e1); line-height: 1.5; }
+.destaque { gap: var(--e4); padding: var(--e5) 0 var(--e2); }
+.destaque .quem { margin-bottom: var(--e2); }
+.duas { gap: var(--e4); }
+
+/* folha do artista */
+#artista-detalhe { padding: var(--e4) var(--e4) calc(var(--e5) + env(safe-area-inset-bottom)); }
+#artista-detalhe::before { margin-bottom: var(--e4); }
+.detalhe-anos { gap: var(--e1); margin-top: var(--e4); }
+
+/* chat: respiro entre balões, perguntas e campo, longe das abas */
+.chat-caixa { gap: var(--e3); margin-top: var(--e4) !important; }
+.chat-msg { padding: var(--e3); }
+.chat-perguntas { gap: var(--e2); margin-top: var(--e4); }
+.chat-perguntas button { min-height: 44px; padding: var(--e2) var(--e3); }
+.chat-form { gap: var(--e2); margin-top: var(--e3); margin-bottom: var(--e2); }
+.chat-form input, .chat-form button { min-height: 52px; }
+
+/* rodapé com respiro, sem encostar nas abas */
+.rodape { padding: var(--e5) 0 var(--e4); line-height: 1.6; }
+.rodape .wrap + .wrap { margin-top: var(--e2) !important; }
+
+@media (max-width: 520px) {
+  .wrap { padding-left: var(--e3); padding-right: var(--e3); }
+  .bloco { padding: var(--e3); margin-top: var(--e3); }
+  .porta { padding: var(--e3); }
+  .solta { padding: var(--e3); }
+  #painel [data-aba='inicio'] .ferramentas { padding: var(--e3); }
+  .item { padding: var(--e2) 0; }
+  .ano { gap: var(--e1); padding: var(--e3) 0; }
+  .genero { gap: var(--e2); }
+  .recordes { gap: var(--e4); }
+  #artista-detalhe { padding-left: var(--e3); padding-right: var(--e3); }
+}
+.detalhe-topo { gap: var(--e3); }
+#artista-detalhe .lista { margin-top: var(--e4); }
