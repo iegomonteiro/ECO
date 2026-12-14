@@ -513,7 +513,6 @@
       resultado = null;
     });
 
-    carregarImagens(topo);
     for (const b of document.querySelectorAll('[data-entidade]')) {
       b.addEventListener('click', () => {
         estado.entidade = b.dataset.entidade;
