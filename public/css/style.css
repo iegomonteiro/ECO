@@ -143,3 +143,13 @@ button, input { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .codigo i { animation: none; transform: none; }
 }
+
+.item.clicavel { cursor: pointer; }
+.item.clicavel:hover .nome { color: var(--sinal); }
+.detalhe-topo { display: flex; gap: 20px; align-items: center; }
+.detalhe-foto { position: relative; overflow: hidden; border-radius: 12px; width: 96px; height: 96px; flex: none; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 44px; color: #12151c; }
+.detalhe-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.detalhe-anos { display: grid; gap: 8px; margin-top: 20px; }
+.detalhe-ano { display: grid; grid-template-columns: 56px 1fr 90px; gap: 12px; align-items: center; }
+.detalhe-ano .barra { height: 14px; background: var(--sinal-suave); }
+.detalhe-ano .barra i { display: block; height: 100%; background: var(--sinal); }

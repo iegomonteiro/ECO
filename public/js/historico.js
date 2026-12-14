@@ -88,14 +88,16 @@
     abrir(entradas);
   }
 
-  function abrir(entradas, demo) {
-    plays = A.normalizarTudo(entradas);
+  function abrir(entradas, demo, guardado) {
+    plays = guardado ? entradas : A.normalizarTudo(entradas);
     if (!plays.length) {
       return avisar('Não encontrei músicas nesses arquivos. Procure os que começam com "Streaming_History_Audio" e escolha todos de uma vez.');
     }
     $('#entrada').hidden = true;
     $('#painel').hidden = false;
     $('#excluidos').value = demo ? 'White Noise Radiance' : lerExcluidos();
+    $('#apagar').hidden = Boolean(demo);
+    if (!demo && !guardado) guardarHistorico(plays);
     recalcular();
     window.scrollTo(0, 0);
   }
@@ -115,6 +117,7 @@
     renderMeses();
     renderCalor();
     renderRecordes();
+    renderEsquecidas();
   }
 
   // ---------- resumo ----------
@@ -191,7 +194,12 @@
         const valor = estado.metrica === 'ms' ? horas(x.ms) : `${num(x.plays)} vezes`;
         return el(
           'li',
-          { class: 'item', style: `--p:${Math.round((x[chave] / maximo) * 100)}%` },
+          {
+            class: 'item' + (estado.entidade === 'artistas' ? ' clicavel' : ''),
+            style: `--p:${Math.round((x[chave] / maximo) * 100)}%`,
+            title: estado.entidade === 'artistas' ? 'Explorar ' + x.nome : '',
+            onclick: estado.entidade === 'artistas' ? () => explorarArtista(x.nome) : null,
+          },
           el('span', { class: 'pos' }, i + 1),
           el('div', { class: 'capa', style: `background:${cor(x.artista || x.nome)}`, 'data-imagem': chaveImagem(x) }, (x.nome || '?').charAt(0).toUpperCase()),
           el('div', null, el('div', { class: 'nome' }, x.nome), el('div', { class: 'sub' }, sub)),
@@ -212,8 +220,8 @@
   const CHAVE_IMAGENS = 'eco.imagens.v3';
   let cacheImagens = null;
 
-  function chaveImagem(x) {
-    return estado.entidade + ':' + (x.artista ? x.artista + '|' : '') + x.nome;
+  function chaveImagem(x, entidade) {
+    return (entidade || estado.entidade) + ':' + (x.artista ? x.artista + '|' : '') + x.nome;
   }
 
   function lerCacheImagens() {
@@ -287,8 +295,8 @@
     return null;
   }
 
-  async function buscarCapa(x) {
-    const entidade = estado.entidade === 'albuns' ? 'album' : 'song';
+  async function buscarCapa(x, entidadePedida) {
+    const entidade = (entidadePedida || estado.entidade) === 'albuns' ? 'album' : 'song';
     const termo = encodeURIComponent((x.nome + ' ' + (x.artista || '')).trim());
     try {
       const r = await fetch(`https://itunes.apple.com/search?term=${termo}&entity=${entidade}&limit=1&country=BR`);
@@ -315,16 +323,17 @@
     }
   }
 
-  async function carregarImagens(topo) {
+  async function carregarImagens(topo, entidadePedida) {
+    const entidade = entidadePedida || estado.entidade;
     const cache = lerCacheImagens();
     let mudou = false;
     for (const x of topo) {
-      const chave = chaveImagem(x);
+      const chave = chaveImagem(x, entidade);
       if (chave in cache) {
         aplicarImagem(chave, cache[chave]);
         continue;
       }
-      const url = estado.entidade === 'artistas' ? await buscarFotoArtista(x.nome) : await buscarCapa(x);
+      const url = entidade === 'artistas' ? await buscarFotoArtista(x.nome) : await buscarCapa(x, entidade);
       cache[chave] = url;
       mudou = true;
       aplicarImagem(chave, url);
@@ -389,6 +398,172 @@
     return el('div', null, el('dt', null, titulo), el('dd', null, valor, el('small', null, sub)));
   }
 
+
+
+  // ---------- histórico guardado no navegador ----------
+  function banco() {
+    return new Promise((resolve, reject) => {
+      const pedido = indexedDB.open('eco', 1);
+      pedido.onupgradeneeded = () => pedido.result.createObjectStore('dados');
+      pedido.onsuccess = () => resolve(pedido.result);
+      pedido.onerror = () => reject(pedido.error);
+    });
+  }
+
+  async function guardarHistorico(lista) {
+    try {
+      const db = await banco();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('dados', 'readwrite');
+        tx.objectStore('dados').put(lista, 'historico');
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      /* sem armazenamento: continua funcionando sem lembrar */
+    }
+  }
+
+  async function carregarGuardado() {
+    try {
+      const db = await banco();
+      const lista = await new Promise((resolve, reject) => {
+        const pedido = db.transaction('dados').objectStore('dados').get('historico');
+        pedido.onsuccess = () => resolve(pedido.result);
+        pedido.onerror = () => reject(pedido.error);
+      });
+      if (Array.isArray(lista) && lista.length) abrir(lista, false, true);
+    } catch {
+      /* nada guardado */
+    }
+  }
+
+  async function apagarGuardado() {
+    if (!confirm('Apagar o histórico guardado neste navegador?')) return;
+    try {
+      const db = await banco();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('dados', 'readwrite');
+        tx.objectStore('dados').delete('historico');
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      /* segue para a tela inicial mesmo assim */
+    }
+    $('#painel').hidden = true;
+    $('#entrada').hidden = false;
+    plays = [];
+    resultado = null;
+  }
+
+  // ---------- explorar um artista ----------
+  function explorarArtista(nome) {
+    const dele = plays.filter((p) => p.artist === nome);
+    if (!dele.length) return;
+    const totalMs = dele.reduce((s, p) => s + p.ms, 0);
+    const primeiro = dele[0];
+    const ultimo = dele[dele.length - 1];
+    const porAno = new Map();
+    const faixas = new Map();
+    const dias = new Set();
+    for (const p of dele) {
+      const ano = new Date(p.t).getFullYear();
+      porAno.set(ano, (porAno.get(ano) || 0) + p.ms);
+      const f = faixas.get(p.track) || { nome: p.track, artista: nome, ms: 0, plays: 0 };
+      f.ms += p.ms;
+      f.plays += 1;
+      faixas.set(p.track, f);
+      dias.add(A.numeroDoDia(p.t));
+    }
+    const anos = [...porAno.entries()].sort((a, b) => a[0] - b[0]);
+    const auge = anos.reduce((a, b) => (b[1] > a[1] ? b : a), anos[0]);
+    const maxAno = Math.max(...anos.map((a) => a[1])) || 1;
+    const topoFaixas = [...faixas.values()].sort((a, b) => b.ms - a.ms).slice(0, 5);
+    const data = (t) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const secao = $('#artista-detalhe');
+    secao.replaceChildren(
+      el(
+        'div',
+        { class: 'detalhe-topo' },
+        el('div', { class: 'detalhe-foto', style: `background:${cor(nome)}`, 'data-imagem': chaveImagem({ nome }, 'artistas') }, nome.charAt(0).toUpperCase()),
+        el(
+          'div',
+          null,
+          el('h2', { style: 'margin:0' }, nome),
+          el('p', { class: 'nota', style: 'margin:6px 0 0' },
+            `${horas(totalMs)} em ${num(dele.length)} reproduções, em ${num(dias.size)} dias diferentes. ` +
+            `Primeira vez em ${data(primeiro.t)} (${primeiro.track}); última em ${data(ultimo.t)}. Auge em ${auge[0]}.`)
+        ),
+        el('button', { type: 'button', class: 'btn sec', style: 'margin-left:auto', onclick: () => { secao.hidden = true; } }, 'Fechar')
+      ),
+      el('div', { class: 'detalhe-anos' },
+        anos.map(([ano, ms]) =>
+          el('div', { class: 'detalhe-ano' },
+            el('span', null, ano),
+            el('span', { class: 'barra' }, el('i', { style: `width:${Math.round((ms / maxAno) * 100)}%` })),
+            el('span', null, horas(ms))
+          )
+        )
+      ),
+      el('h3', { style: 'margin-top:28px' }, 'Suas músicas dele'),
+      el('ol', { class: 'lista' },
+        topoFaixas.map((f, i) =>
+          el('li', { class: 'item', style: `--p:${Math.round((f.ms / topoFaixas[0].ms) * 100)}%` },
+            el('span', { class: 'pos' }, i + 1),
+            el('div', { class: 'capa', style: `background:${cor(nome)}`, 'data-imagem': chaveImagem(f, 'faixas') }, f.nome.charAt(0).toUpperCase()),
+            el('div', null, el('div', { class: 'nome' }, f.nome), el('div', { class: 'sub' }, `${num(f.plays)} reproduções`)),
+            el('span', { class: 'valor' }, horas(f.ms))
+          )
+        )
+      )
+    );
+    secao.hidden = false;
+    carregarImagens([{ nome }], 'artistas');
+    carregarImagens(topoFaixas, 'faixas');
+    secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- esquecidas ----------
+  function renderEsquecidas() {
+    const limite = resultado.ultimoDia - 730;
+    const mapa = new Map();
+    const excluidos = new Set($('#excluidos').value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+    for (const p of plays) {
+      if (excluidos.has(p.artist.toLowerCase())) continue;
+      const chave = p.artist + '\u0001' + p.track;
+      const f = mapa.get(chave) || { nome: p.track, artista: p.artist, ms: 0, plays: 0, ultimoDia: 0 };
+      f.ms += p.ms;
+      f.plays += 1;
+      f.ultimoDia = Math.max(f.ultimoDia, A.numeroDoDia(p.t));
+      mapa.set(chave, f);
+    }
+    const esquecidas = [...mapa.values()]
+      .filter((f) => f.plays >= 20 && f.ultimoDia < limite)
+      .sort((a, b) => b.plays - a.plays)
+      .slice(0, 10);
+    const lista = $('#esquecidas-lista');
+    if (!esquecidas.length) {
+      lista.replaceChildren(el('li', { class: 'nota' }, 'Nenhuma esquecida por aqui — você mantém suas favoritas vivas.'));
+      return;
+    }
+    const maximo = esquecidas[0].plays;
+    lista.replaceChildren(
+      ...esquecidas.map((f, i) =>
+        el('li', { class: 'item', style: `--p:${Math.round((f.plays / maximo) * 100)}%` },
+          el('span', { class: 'pos' }, i + 1),
+          el('div', { class: 'capa', style: `background:${cor(f.artista)}`, 'data-imagem': chaveImagem(f, 'faixas') }, f.nome.charAt(0).toUpperCase()),
+          el('div', null,
+            el('div', { class: 'nome' }, f.nome),
+            el('div', { class: 'sub' }, `${f.artista} · última vez em ${A.dataExtenso(f.ultimoDia)}`)
+          ),
+          el('span', { class: 'valor' }, `${num(f.plays)} vezes`)
+        )
+      )
+    );
+    carregarImagens(esquecidas, 'faixas');
+  }
 
   // ---------- cartão compartilhável ----------
   function baixarCartao() {
@@ -510,6 +685,7 @@
     seletor.addEventListener('change', () => seletor.files.length && lerArquivos([...seletor.files]));
     $('#demo').addEventListener('click', () => abrir(window.gerarDemo(), true));
     $('#cartao').addEventListener('click', baixarCartao);
+    $('#apagar').addEventListener('click', apagarGuardado);
 
     entrada.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -551,6 +727,7 @@
     }
     ligarDicaDoCodigo();
     if (new URLSearchParams(location.search).has('demo')) abrir(window.gerarDemo(), true);
+    else carregarGuardado();
   }
 
   iniciar();
