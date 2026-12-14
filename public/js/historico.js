@@ -217,7 +217,8 @@
   // Fotos de artistas vêm do Deezer (quadradas, padronizadas), com a Wikipedia de reserva;
   // capas de músicas e álbuns, da loja da Apple.
   // Só o nome é consultado — o histórico continua no navegador. Resultados ficam em cache local.
-  const CHAVE_IMAGENS = 'eco.imagens.v3';
+  // v4: descarta capas/fotos trocadas que a busca antiga (primeiro resultado, sem conferir) guardou.
+  const CHAVE_IMAGENS = 'eco.imagens.v4';
   let cacheImagens = null;
 
   function chaveImagem(x, entidade) {
@@ -243,6 +244,34 @@
   }
 
 
+  // Compara nomes sem acento, pontuação ou caixa: "You See Big Girl / T:T" e
+  // "YouSeeBIGGIRL/T:T" viram a mesma coisa; "Charlie Brown Jr." idem.
+  function normalizar(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/&/g, ' and ')
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+      .replace(/\b(feat|ft|featuring)\b.*$/, '')
+      .replace(/\s-\s(remaster.*|live.*|single version|radio edit|explicit|clean)$/, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+  const compacto = (s) => normalizar(s).replace(/ /g, '');
+  const semThe = (s) => normalizar(s).replace(/^the /, '');
+
+  // 3 = mesmo nome, 2 = um contém o outro (ex.: "Kanye" em "Kanye West"), 0 = outra pessoa/coisa.
+  function pontuarNome(esperado, encontrado) {
+    if (!esperado || !encontrado) return 0;
+    const a = normalizar(esperado);
+    const b = normalizar(encontrado);
+    if (!a || !b) return 0;
+    if (a === b || compacto(a) === compacto(b) || semThe(a) === semThe(b)) return 3;
+    if ((' ' + b + ' ').includes(' ' + a + ' ') || (' ' + a + ' ').includes(' ' + b + ' ')) return 2;
+    return 0;
+  }
+
   function buscarFotoDeezer(nome) {
     return new Promise((resolve) => {
       const cb = 'ecoDeezer' + Math.random().toString(36).slice(2);
@@ -253,7 +282,9 @@
         clearTimeout(prazo);
         limpar();
         const lista = (dados && dados.data) || [];
-        const exato = lista.find((a) => a.name.toLowerCase() === nome.toLowerCase()) || lista[0];
+        // Só foto de quem tem exatamente esse nome — pegar o primeiro resultado
+        // trocava a foto quando o artista certo não era o primeiro da busca.
+        const exato = lista.find((a) => pontuarNome(nome, a.name) === 3);
         resolve(exato ? exato.picture_medium || exato.picture_big || null : null);
       };
       script.onerror = () => { clearTimeout(prazo); limpar(); resolve(null); };
@@ -272,6 +303,9 @@
         if (!r.ok) continue;
         const d = await r.json();
         if (d.type === 'disambiguation') continue;
+        // Página de homônimo (jogador, político...) não serve: precisa parecer músico.
+        const quem = ((d.description || '') + ' ' + (d.extract || '')).toLowerCase();
+        if (quem && !/singer|musician|band|rapper|composer|songwriter|vocalist|guitarist|producer|\bdj\b|artist|duo|group/.test(quem)) continue;
         const fonte = d.thumbnail && d.thumbnail.source;
         if (fonte) return fonte;
       } catch {
@@ -287,7 +321,7 @@
       if (busca.ok) {
         const dados = await busca.json();
         const titulo = dados.query && dados.query.search[0] && dados.query.search[0].title;
-        if (titulo && titulo.toLowerCase() !== nome.toLowerCase()) return buscarFotoArtista(titulo);
+        if (titulo && pontuarNome(nome, titulo) >= 2 && normalizar(titulo) !== normalizar(nome)) return buscarFotoArtista(titulo);
       }
     } catch {
       /* fica a letrinha */
@@ -296,17 +330,36 @@
   }
 
   async function buscarCapa(x, entidadePedida) {
-    const entidade = (entidadePedida || estado.entidade) === 'albuns' ? 'album' : 'song';
+    const ehAlbum = (entidadePedida || estado.entidade) === 'albuns';
+    const entidade = ehAlbum ? 'album' : 'song';
     const termo = encodeURIComponent((x.nome + ' ' + (x.artista || '')).trim());
-    try {
-      const r = await fetch(`https://itunes.apple.com/search?term=${termo}&entity=${entidade}&limit=1&country=BR`);
-      if (!r.ok) return null;
-      const d = await r.json();
-      const arte = d.results && d.results[0] && d.results[0].artworkUrl100;
-      return arte ? arte.replace('100x100', '200x200') : null;
-    } catch {
-      return null;
+    // Antes pegava o primeiro resultado sem conferir: vinha capa de outra música,
+    // de cover ou de outro artista. Agora só aceita resultado cujo nome E artista
+    // batem com o esperado; sem match, fica a letrinha. Tenta BR e depois US,
+    // porque trilha sonora e lançamento japonês costumam só existir na loja de lá.
+    let melhor = null;
+    for (const pais of ['BR', 'US']) {
+      try {
+        const r = await fetch(`https://itunes.apple.com/search?term=${termo}&entity=${entidade}&limit=10&country=${pais}`);
+        if (!r.ok) continue;
+        const d = await r.json();
+        for (const item of d.results || []) {
+          if (!item.artworkUrl100) continue;
+          const nomeItem = ehAlbum ? item.collectionName : item.trackName;
+          const pontosNome = pontuarNome(x.nome, nomeItem);
+          let pontosArtista = x.artista ? pontuarNome(x.artista, item.artistName) : 3;
+          // Álbum de trilha/coletânea vem creditado a "Various Artists" na loja.
+          if (ehAlbum && pontosNome === 3 && /various|soundtrack|original/.test(normalizar(item.artistName))) pontosArtista = 2;
+          if (pontosNome < 2 || pontosArtista < 2) continue;
+          const total = pontosNome * 2 + pontosArtista;
+          if (!melhor || total > melhor.total) melhor = { total, arte: item.artworkUrl100 };
+        }
+        if (melhor && melhor.total >= 9) break; // nome e artista exatos: não precisa da outra loja
+      } catch {
+        /* tenta a próxima loja */
+      }
     }
+    return melhor ? melhor.arte.replace('100x100', '200x200') : null;
   }
 
   function aplicarImagem(chave, url) {
