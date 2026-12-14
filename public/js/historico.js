@@ -206,9 +206,10 @@
 
 
   // ---------- imagens dos favoritos ----------
-  // Fotos de artistas vêm da Wikipedia; capas de músicas e álbuns, da loja da Apple.
+  // Fotos de artistas vêm do Deezer (quadradas, padronizadas), com a Wikipedia de reserva;
+  // capas de músicas e álbuns, da loja da Apple.
   // Só o nome é consultado — o histórico continua no navegador. Resultados ficam em cache local.
-  const CHAVE_IMAGENS = 'eco.imagens.v2';
+  const CHAVE_IMAGENS = 'eco.imagens.v3';
   let cacheImagens = null;
 
   function chaveImagem(x) {
@@ -233,7 +234,30 @@
     }
   }
 
+
+  function buscarFotoDeezer(nome) {
+    return new Promise((resolve) => {
+      const cb = 'ecoDeezer' + Math.random().toString(36).slice(2);
+      const script = document.createElement('script');
+      const limpar = () => { delete window[cb]; script.remove(); };
+      const prazo = setTimeout(() => { limpar(); resolve(null); }, 8000);
+      window[cb] = (dados) => {
+        clearTimeout(prazo);
+        limpar();
+        const lista = (dados && dados.data) || [];
+        const exato = lista.find((a) => a.name.toLowerCase() === nome.toLowerCase()) || lista[0];
+        resolve(exato ? exato.picture_medium || exato.picture_big || null : null);
+      };
+      script.onerror = () => { clearTimeout(prazo); limpar(); resolve(null); };
+      script.src =
+        'https://api.deezer.com/search/artist?limit=5&output=jsonp&callback=' + cb + '&q=' + encodeURIComponent(nome);
+      document.head.append(script);
+    });
+  }
+
   async function buscarFotoArtista(nome) {
+    const deezer = await buscarFotoDeezer(nome);
+    if (deezer) return deezer;
     for (const titulo of [nome, nome + ' (musician)', nome + ' (band)', nome + ' (singer)']) {
       try {
         const r = await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(titulo.replace(/ /g, '_')));
