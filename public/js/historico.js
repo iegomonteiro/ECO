@@ -193,14 +193,118 @@
           'li',
           { class: 'item', style: `--p:${Math.round((x[chave] / maximo) * 100)}%` },
           el('span', { class: 'pos' }, i + 1),
-          el('div', { class: 'capa', style: `background:${cor(x.artista || x.nome)}` }, (x.nome || '?').charAt(0).toUpperCase()),
+          el('div', { class: 'capa', style: `background:${cor(x.artista || x.nome)}`, 'data-imagem': chaveImagem(x) }, (x.nome || '?').charAt(0).toUpperCase()),
           el('div', null, el('div', { class: 'nome' }, x.nome), el('div', { class: 'sub' }, sub)),
           el('span', { class: 'valor' }, valor)
         );
       })
     );
+    carregarImagens(topo);
     for (const b of document.querySelectorAll('[data-entidade]')) b.setAttribute('aria-pressed', String(b.dataset.entidade === estado.entidade));
     for (const b of document.querySelectorAll('[data-metrica]')) b.setAttribute('aria-pressed', String(b.dataset.metrica === estado.metrica));
+  }
+
+
+  // ---------- imagens dos favoritos ----------
+  // Fotos de artistas vêm da Wikipedia; capas de músicas e álbuns, da loja da Apple.
+  // Só o nome é consultado — o histórico continua no navegador. Resultados ficam em cache local.
+  const CHAVE_IMAGENS = 'eco.imagens.v1';
+  let cacheImagens = null;
+
+  function chaveImagem(x) {
+    return estado.entidade + ':' + (x.artista ? x.artista + '|' : '') + x.nome;
+  }
+
+  function lerCacheImagens() {
+    if (cacheImagens) return cacheImagens;
+    try {
+      cacheImagens = JSON.parse(localStorage.getItem(CHAVE_IMAGENS) || '{}');
+    } catch {
+      cacheImagens = {};
+    }
+    return cacheImagens;
+  }
+
+  function salvarCacheImagens() {
+    try {
+      localStorage.setItem(CHAVE_IMAGENS, JSON.stringify(cacheImagens));
+    } catch {
+      /* sem armazenamento: busca de novo na próxima visita */
+    }
+  }
+
+  async function buscarFotoArtista(nome) {
+    for (const titulo of [nome, nome + ' (musician)', nome + ' (band)', nome + ' (singer)']) {
+      try {
+        const r = await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(titulo.replace(/ /g, '_')));
+        if (!r.ok) continue;
+        const d = await r.json();
+        if (d.type === 'disambiguation') continue;
+        const fonte = d.thumbnail && d.thumbnail.source;
+        if (fonte) return fonte.replace(/\/\d+px-/, '/200px-');
+      } catch {
+        return null;
+      }
+    }
+    // Nome ambíguo (ex.: "Jaden"): procura a página do músico.
+    try {
+      const busca = await fetch(
+        'https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch=' +
+          encodeURIComponent(nome + ' musician')
+      );
+      if (busca.ok) {
+        const dados = await busca.json();
+        const titulo = dados.query && dados.query.search[0] && dados.query.search[0].title;
+        if (titulo && titulo.toLowerCase() !== nome.toLowerCase()) return buscarFotoArtista(titulo);
+      }
+    } catch {
+      /* fica a letrinha */
+    }
+    return null;
+  }
+
+  async function buscarCapa(x) {
+    const entidade = estado.entidade === 'albuns' ? 'album' : 'song';
+    const termo = encodeURIComponent((x.nome + ' ' + (x.artista || '')).trim());
+    try {
+      const r = await fetch(`https://itunes.apple.com/search?term=${termo}&entity=${entidade}&limit=1&country=BR`);
+      if (!r.ok) return null;
+      const d = await r.json();
+      const arte = d.results && d.results[0] && d.results[0].artworkUrl100;
+      return arte ? arte.replace('100x100', '200x200') : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function aplicarImagem(chave, url) {
+    if (!url) return;
+    for (const caixa of document.querySelectorAll('[data-imagem]')) {
+      if (caixa.dataset.imagem !== chave || caixa.querySelector('img')) continue;
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.onerror = () => img.remove();
+      caixa.replaceChildren(img);
+    }
+  }
+
+  async function carregarImagens(topo) {
+    const cache = lerCacheImagens();
+    let mudou = false;
+    for (const x of topo) {
+      const chave = chaveImagem(x);
+      if (chave in cache) {
+        aplicarImagem(chave, cache[chave]);
+        continue;
+      }
+      const url = estado.entidade === 'artistas' ? await buscarFotoArtista(x.nome) : await buscarCapa(x);
+      cache[chave] = url;
+      mudou = true;
+      aplicarImagem(chave, url);
+    }
+    if (mudou) salvarCacheImagens();
   }
 
   // ---------- ano a ano ----------
@@ -408,6 +512,7 @@
       resultado = null;
     });
 
+    carregarImagens(topo);
     for (const b of document.querySelectorAll('[data-entidade]')) {
       b.addEventListener('click', () => {
         estado.entidade = b.dataset.entidade;
