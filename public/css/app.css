@@ -130,3 +130,43 @@ body { padding-bottom: 104px; }
   .ajustes-linha { flex-direction: column; }
   .ajustes-linha .btn { width: 100%; }
 }
+
+/* redesign aprovado: folha do artista (escala 8/12/16/24/32) */
+#artista-detalhe { padding: 16px 24px calc(104px + env(safe-area-inset-bottom)); }
+.artista-fechar { position: absolute; top: 16px; right: 16px; }
+.artista-cabecalho { display: grid; justify-items: center; text-align: center; gap: 16px; margin-top: 8px; }
+.artista-cabecalho .detalhe-foto { width: 128px; height: 128px; border-radius: 28px; font-size: 56px; }
+.artista-cabecalho h2 { font-size: clamp(30px, 7vw, 40px); letter-spacing: -.03em; line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
+.artista-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
+.artista-numero { background: var(--cartao); border: 1px solid var(--linha); border-radius: 18px; padding: 16px 8px; display: grid; gap: 4px; }
+.artista-numero strong { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.artista-numero span { color: var(--apagado); font-size: 12.5px; }
+.artista-fatos { list-style: none; margin: 24px 0 0; padding: 0; display: grid; }
+.artista-fatos li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 4px; border-bottom: 1px solid var(--linha); }
+.artista-fatos li span { color: var(--apagado); font-size: 14px; flex: none; }
+.artista-fatos li strong { font-weight: 600; font-size: 15px; text-align: right; overflow-wrap: anywhere; }
+.cartao-anos { margin-top: 24px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 24px; padding: 24px; }
+.cartao-anos h3 { font-size: 18px; letter-spacing: -.02em; margin: 0 0 16px; }
+.cartao-anos .detalhe-anos { margin-top: 0; gap: 12px; }
+.cartao-anos .detalhe-ano { grid-template-columns: 48px 1fr 64px; gap: 12px; font-variant-numeric: tabular-nums; }
+.cartao-anos .detalhe-ano .barra { height: 10px; border-radius: 999px; overflow: hidden; }
+.cartao-anos .detalhe-ano .barra i { border-radius: 999px; }
+.detalhe-ano-valor { text-align: right; color: var(--apagado); }
+.artista-musicas-titulo { font-size: 18px; letter-spacing: -.02em; margin: 32px 0 8px; }
+.artista-musicas .item { grid-template-columns: 28px 52px 1fr; gap: 14px; min-height: 76px; padding: 12px 4px; }
+.artista-musicas .item::before { display: none; }
+.artista-musicas .item .pos { font-size: 17px; font-weight: 600; }
+.artista-musicas .item .capa { width: 52px; height: 52px; border-radius: 12px; }
+.artista-musicas .item .nome { color: var(--tinta); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artista-musicas .item .sub { margin-top: 3px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artista-musicas .item-texto { min-width: 0; }
+
+@media (max-width: 520px) {
+  #artista-detalhe { padding: 12px 18px calc(104px + env(safe-area-inset-bottom)); }
+  .artista-cabecalho .detalhe-foto { width: 112px; height: 112px; }
+  .artista-numero { padding: 12px 6px; }
+  .artista-numero strong { font-size: 17px; }
+  .cartao-anos { padding: 18px; }
+  .artista-musicas .item { grid-template-columns: 24px 48px 1fr; gap: 12px; min-height: 72px; }
+  .artista-musicas .item .capa { width: 48px; height: 48px; }
+}

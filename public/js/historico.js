@@ -546,38 +546,47 @@
     const data = (t) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 
     const secao = $('#artista-detalhe');
+    const numero = (valor, rotulo) =>
+      el('div', { class: 'artista-numero' }, el('strong', null, valor), el('span', null, rotulo));
+    const fato = (rotulo, valor) =>
+      el('li', null, el('span', null, rotulo), el('strong', null, valor));
     secao.replaceChildren(
-      el(
-        'div',
-        { class: 'detalhe-topo' },
+      el('button', { type: 'button', class: 'folha-fechar artista-fechar', 'aria-label': 'Fechar', onclick: () => { secao.hidden = true; } }, '×'),
+      el('div', { class: 'artista-cabecalho' },
         el('div', { class: 'detalhe-foto', style: `background:${cor(nome)}`, 'data-imagem': chaveImagem({ nome }, 'artistas') }, nome.charAt(0).toUpperCase()),
-        el(
-          'div',
-          null,
-          el('h2', { style: 'margin:0' }, nome),
-          el('p', { class: 'nota', style: 'margin:6px 0 0' },
-            `${horas(totalMs)} em ${num(dele.length)} reproduções, em ${num(dias.size)} dias diferentes. ` +
-            `Primeira vez em ${data(primeiro.t)} (${primeiro.track}); última em ${data(ultimo.t)}. Auge em ${auge[0]}.`)
-        ),
-        el('button', { type: 'button', class: 'btn sec', style: 'margin-left:auto', onclick: () => { secao.hidden = true; } }, 'Fechar')
+        el('h2', null, nome),
+        el('div', { class: 'artista-numeros' },
+          numero(horas(totalMs), 'ouvidas'),
+          numero(num(dele.length), 'reproduções'),
+          numero(num(dias.size), 'dias')
+        )
       ),
-      el('div', { class: 'detalhe-anos' },
-        anos.map(([ano, ms]) =>
-          el('div', { class: 'detalhe-ano' },
-            el('span', null, ano),
-            el('span', { class: 'barra' }, el('i', { style: `width:${Math.round((ms / maxAno) * 100)}%` })),
-            el('span', null, horas(ms))
+      el('ul', { class: 'artista-fatos' },
+        fato('Primeira vez', `${data(primeiro.t)} · ${primeiro.track}`),
+        fato('Última vez', data(ultimo.t)),
+        fato('Auge', String(auge[0]))
+      ),
+      el('div', { class: 'cartao-anos' },
+        el('h3', null, 'Por ano'),
+        el('div', { class: 'detalhe-anos' },
+          anos.map(([ano, ms]) =>
+            el('div', { class: 'detalhe-ano' },
+              el('span', null, ano),
+              el('span', { class: 'barra' }, el('i', { style: `width:${Math.round((ms / maxAno) * 100)}%` })),
+              el('span', { class: 'detalhe-ano-valor' }, horas(ms))
+            )
           )
         )
       ),
-      el('h3', { style: 'margin-top:28px' }, 'Suas músicas dele'),
-      el('ol', { class: 'lista' },
+      el('h3', { class: 'artista-musicas-titulo' }, 'Suas músicas dele'),
+      el('ol', { class: 'lista artista-musicas' },
         topoFaixas.map((f, i) =>
-          el('li', { class: 'item', style: `--p:${Math.round((f.ms / topoFaixas[0].ms) * 100)}%` },
+          el('li', { class: 'item' },
             el('span', { class: 'pos' }, i + 1),
             el('div', { class: 'capa', style: `background:${cor(nome)}`, 'data-imagem': chaveImagem(f, 'faixas') }, f.nome.charAt(0).toUpperCase()),
-            el('div', null, el('div', { class: 'nome' }, f.nome), el('div', { class: 'sub' }, `${num(f.plays)} reproduções`)),
-            el('span', { class: 'valor' }, horas(f.ms))
+            el('div', { class: 'item-texto' },
+              el('div', { class: 'nome' }, f.nome),
+              el('div', { class: 'sub' }, `${num(f.plays)} reproduções · ${horas(f.ms)}`))
           )
         )
       )

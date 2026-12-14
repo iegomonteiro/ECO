@@ -79,17 +79,26 @@
     const secao = document.getElementById('artista-detalhe');
     if (!secao) return;
     const imagem = foto(a.images, 300);
+    const numero = (valor, rotulo) =>
+      el('div', { class: 'artista-numero' }, el('strong', null, valor), el('span', null, rotulo));
+    const numeros = [numero('nº ' + pos, periodo.frase)];
+    if (a.followers && a.followers.total) numeros.push(numero(a.followers.total.toLocaleString('pt-BR'), 'seguidores'));
+    if (typeof a.popularity === 'number') numeros.push(numero(a.popularity + '/100', 'popularidade'));
     secao.replaceChildren(
-      el('div', { class: 'detalhe-topo' },
+      el('button', { type: 'button', class: 'folha-fechar artista-fechar', 'aria-label': 'Fechar', onclick: () => { secao.hidden = true; } }, '×'),
+      el('div', { class: 'artista-cabecalho' },
         imagem ? el('div', { class: 'detalhe-foto' }, el('img', { src: imagem, alt: '' })) : el('div', { class: 'detalhe-foto', style: `background:${cor(a.name)}` }, a.name.charAt(0).toUpperCase()),
-        el('div', null,
-          el('h2', { style: 'margin:0' }, a.name),
-          el('p', { class: 'nota', style: 'margin:6px 0 0' }, `Seu artista nº ${pos} ${periodo.frase}.`)),
-        el('button', { type: 'button', class: 'btn sec', style: 'margin-left:auto', onclick: () => { secao.hidden = true; } }, 'Fechar')),
-      el('p', { class: 'nota', style: 'margin-top:18px' },
-        (a.genres && a.genres.length) ? 'Gêneros: ' + a.genres.join(', ') + '.' : 'O Spotify não lista gêneros para este artista.')
+        el('h2', null, a.name),
+        el('div', { class: 'artista-numeros' }, numeros)
+      ),
+      el('ul', { class: 'artista-fatos' },
+        el('li', null,
+          el('span', null, 'Gêneros'),
+          el('strong', null, (a.genres && a.genres.length) ? a.genres.join(', ') : 'O Spotify não lista gêneros para este artista.'))
+      )
     );
     secao.hidden = false;
+    secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function renderFaixas(faixas) {
