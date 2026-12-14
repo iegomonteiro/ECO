@@ -21,7 +21,7 @@
     } catch {
       /* sem armazenamento: usa o padrão */
     }
-    return 'White Noise Radiance';
+    return '';
   }
 
   function salvarExcluidos(v) {
@@ -88,14 +88,14 @@
     abrir(entradas);
   }
 
-  function abrir(entradas) {
+  function abrir(entradas, demo) {
     plays = A.normalizarTudo(entradas);
     if (!plays.length) {
       return avisar('Não encontrei músicas nesses arquivos. Procure os que começam com "Streaming_History_Audio" e escolha todos de uma vez.');
     }
     $('#entrada').hidden = true;
     $('#painel').hidden = false;
-    $('#excluidos').value = lerExcluidos();
+    $('#excluidos').value = demo ? 'White Noise Radiance' : lerExcluidos();
     recalcular();
     window.scrollTo(0, 0);
   }
@@ -162,7 +162,7 @@
 
   function ligarDicaDoCodigo() {
     const canvas = $('#codigo');
-    canvas.addEventListener('mousemove', (ev) => {
+    canvas.addEventListener('pointermove', (ev) => {
       if (!colunas.length) return;
       const caixa = canvas.getBoundingClientRect();
       const i = Math.min(colunas.length - 1, Math.max(0, Math.floor(((ev.clientX - caixa.left) / caixa.width) * colunas.length)));
@@ -170,7 +170,7 @@
       const minutos = Math.round(c.ms / 60000);
       dica(ev, [A.dataExtenso(c.dia), c.ms ? `${minutos >= 60 ? (minutos / 60).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' h' : minutos + ' min'} de música` : 'Nenhuma música', c.artista ? `Mais ouvido: ${c.artista}` : '']);
     });
-    canvas.addEventListener('mouseleave', esconderDica);
+    canvas.addEventListener('pointerleave', esconderDica);
     let espera;
     window.addEventListener('resize', () => {
       clearTimeout(espera);
@@ -260,6 +260,118 @@
     return el('div', null, el('dt', null, titulo), el('dd', null, valor, el('small', null, sub)));
   }
 
+
+  // ---------- cartão compartilhável ----------
+  function baixarCartao() {
+    if (!resultado) return;
+    const r = resultado;
+    const W = 1080;
+    const H = 1920;
+    const tela = document.createElement('canvas');
+    tela.width = W;
+    tela.height = H;
+    const g = tela.getContext('2d');
+
+    const fundo = g.createLinearGradient(0, 0, 0, H);
+    fundo.addColorStop(0, '#10251a');
+    fundo.addColorStop(0.55, '#080a09');
+    fundo.addColorStop(1, '#080a09');
+    g.fillStyle = fundo;
+    g.fillRect(0, 0, W, H);
+
+    const margem = 80;
+    const largura = W - margem * 2;
+    const cortar = (texto, max) => {
+      let s = String(texto || '');
+      while (s.length > 1 && g.measureText(s).width > max) s = s.slice(0, -1);
+      return s === String(texto || '') ? s : s.trimEnd() + '…';
+    };
+
+    g.fillStyle = '#b5ff70';
+    g.font = '800 44px Inter, system-ui, sans-serif';
+    g.fillText('E C O', margem, 150);
+    g.fillStyle = '#9fa6a1';
+    g.font = '500 30px Inter, system-ui, sans-serif';
+    g.fillText('YOUR MUSIC. YOUR HISTORY.', margem, 205);
+
+    const horasTotal = Math.round(r.totalMs / 3600000);
+    g.fillStyle = '#d7d5df';
+    g.font = '800 190px Inter, system-ui, sans-serif';
+    g.fillText(num(horasTotal), margem, 470);
+    g.font = '600 52px Inter, system-ui, sans-serif';
+    g.fillText('horas de música', margem, 545);
+    g.fillStyle = '#9fa6a1';
+    g.font = '400 36px Inter, system-ui, sans-serif';
+    g.fillText(`${A.dataExtenso(r.primeiroDia)} — ${A.dataExtenso(r.ultimoDia)}`, margem, 610);
+
+    // Código de barras: uma linha por dia.
+    const topoCodigo = 700;
+    const alturaCodigo = 480;
+    const serie = r.serie;
+    const passo = Math.max(1, Math.ceil(serie.length / largura));
+    const cols = [];
+    for (let i = 0; i < serie.length; i += passo) {
+      let melhor = serie[i];
+      for (let j = i; j < Math.min(i + passo, serie.length); j++) if (serie[j].ms > melhor.ms) melhor = serie[j];
+      cols.push(melhor);
+    }
+    const ordenados = cols.map((c) => c.ms).sort((a, b) => a - b);
+    const teto = ordenados[Math.floor(ordenados.length * 0.97)] || 1;
+    const lc = largura / cols.length;
+    cols.forEach((c, i) => {
+      const h = Math.max(c.ms > 0 ? 6 : 2, Math.min(1, c.ms / teto) * alturaCodigo);
+      g.fillStyle = c.ms > 0 ? cor(c.artista, 60) : 'rgba(143,152,171,0.25)';
+      g.fillRect(margem + i * lc, topoCodigo + alturaCodigo - h, Math.max(lc - (lc > 3 ? 1 : 0), 1), h);
+    });
+    g.fillStyle = '#9fa6a1';
+    g.font = '400 30px Inter, system-ui, sans-serif';
+    g.fillText('Cada linha é um dia da minha vida.', margem, topoCodigo + alturaCodigo + 55);
+
+    const topArtista = [...r.artistas].sort((a, b) => b.ms - a.ms)[0];
+    let y = topoCodigo + alturaCodigo + 170;
+    g.fillStyle = '#b5ff70';
+    g.font = '600 30px Inter, system-ui, sans-serif';
+    g.fillText('ARTISTA Nº 1', margem, y);
+    g.fillStyle = '#d7d5df';
+    g.font = '800 76px Inter, system-ui, sans-serif';
+    g.fillText(cortar(topArtista ? topArtista.nome : '', largura), margem, y + 90);
+    if (topArtista) {
+      g.fillStyle = '#9fa6a1';
+      g.font = '400 36px Inter, system-ui, sans-serif';
+      g.fillText(`${horas(topArtista.ms)} ouvindo`, margem, y + 150);
+    }
+
+    y += 270;
+    g.fillStyle = '#b5ff70';
+    g.font = '600 30px Inter, system-ui, sans-serif';
+    g.fillText('MÚSICA MAIS REPETIDA', margem, y);
+    g.fillStyle = '#d7d5df';
+    g.font = '800 58px Inter, system-ui, sans-serif';
+    g.fillText(cortar(r.recordes.repetida.nome, largura), margem, y + 78);
+    g.fillStyle = '#9fa6a1';
+    g.font = '400 36px Inter, system-ui, sans-serif';
+    g.fillText(cortar(`${r.recordes.repetida.artista} · ${num(r.recordes.repetida.plays)} vezes`, largura), margem, y + 135);
+
+    g.fillStyle = '#9fa6a1';
+    g.font = '400 32px Inter, system-ui, sans-serif';
+    g.fillText(`${num(r.total)} reproduções · ${num(r.artistas.length)} artistas · ${num(r.diasComMusica)} dias com música`, margem, H - 130);
+    g.fillStyle = '#b5ff70';
+    g.font = '600 32px Inter, system-ui, sans-serif';
+    g.fillText('Feito com o Eco — meu histórico não saiu do meu navegador.', margem, H - 75);
+
+    tela.toBlob((blob) => {
+      if (!blob) return avisar('Não consegui gerar o cartão neste navegador.');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'eco-meu-cartao.png';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }, 'image/png');
+  }
+
   // ---------- eventos ----------
   function iniciar() {
     const entrada = $('#entrada .solta');
@@ -267,7 +379,8 @@
 
     $('#escolher').addEventListener('click', () => seletor.click());
     seletor.addEventListener('change', () => seletor.files.length && lerArquivos([...seletor.files]));
-    $('#demo').addEventListener('click', () => abrir(window.gerarDemo()));
+    $('#demo').addEventListener('click', () => abrir(window.gerarDemo(), true));
+    $('#cartao').addEventListener('click', baixarCartao);
 
     entrada.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -308,7 +421,7 @@
       });
     }
     ligarDicaDoCodigo();
-    if (new URLSearchParams(location.search).has('demo')) abrir(window.gerarDemo());
+    if (new URLSearchParams(location.search).has('demo')) abrir(window.gerarDemo(), true);
   }
 
   iniciar();

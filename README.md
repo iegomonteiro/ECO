@@ -94,3 +94,16 @@ MIT
 ## Visual e animações
 
 O tema "Obsidiana" fica em `public/css/tema.css` (só sobrescreve as cores e fontes do `style.css`) e as animações em `public/js/efeitos.js`: scroll suave (Lenis), entrada (GSAP), partículas, botões magnéticos e inclinação 3D. As bibliotecas vêm de CDN; sem internet, o site funciona sem os efeitos. Quem prefere movimento reduzido no sistema não vê animações.
+
+## Publicar no Render (site estático)
+
+O painel "Toda a vida" roda inteiro no navegador, então dá para publicar o Eco como **Static Site** no Render:
+
+1. No Render, **New > Static Site** e conecte este repositório.
+2. **Build Command:** deixe em branco.
+3. **Publish Directory:** `public`
+4. **Create Static Site.**
+
+O histórico de cada pessoa continua sendo lido só no navegador dela — nada é enviado para servidor. O modo "12 meses" continua funcionando ao rodar localmente com `npm start`, pois depende do login com o Spotify.
+
+No painel "Toda a vida", o botão **Baixar meu cartão** gera uma imagem PNG (1080×1920, formato story) com o código de barras, o total de horas, o artista nº 1 e a música mais repetida, pronta para compartilhar.

@@ -159,10 +159,12 @@
     const erro = new URLSearchParams(location.search).get('erro');
     let status;
     try {
-      status = await (await fetch('/api/status')).json();
+      const resposta = await fetch('/api/status');
+      if (!resposta.ok) throw new Error('sem_servidor');
+      status = await resposta.json();
     } catch {
       mostrar('conectar');
-      aviso('Não consegui falar com o servidor local. Ele está rodando? Use "npm start".');
+      aviso('O modo 12 meses funciona rodando o Eco no seu computador (npm start). Aqui no site, use o painel Toda a vida.');
       $('#botao-conectar').hidden = true;
       return;
     }
