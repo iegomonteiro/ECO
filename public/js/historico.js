@@ -127,8 +127,11 @@
     const h = r.totalMs / 3600000;
     const anos = r.spanDias / 365.25;
     const periodo = anos >= 1.5 ? `${anos.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} anos` : `${num(r.spanDias)} dias`;
-    $('#resumo').textContent = `Você ouviu ${num(h)} horas de música em ${periodo}. São ${num(h / 24)} dias inteiros de som.`;
-    $('#resumo-sub').textContent = `${num(r.total)} reproduções de ${num(r.artistas.length)} artistas e ${num(r.faixas.length)} músicas, de ${A.dataExtenso(r.primeiroDia)} até ${A.dataExtenso(r.ultimoDia)}.`;
+    $('#resumo').replaceChildren(
+      document.createTextNode(num(h) + ' horas'),
+      el('small', null, `de música em ${periodo} · ${num(h / 24)} dias inteiros de som`)
+    );
+    $('#resumo-sub').textContent = `${num(r.total)} reproduções · ${num(r.artistas.length)} artistas · ${num(r.faixas.length)} músicas`;
   }
 
   // ---------- código de barras ----------
@@ -406,9 +409,15 @@
 
   // ---------- ano a ano ----------
   function renderAnos() {
+    const max = Math.max(...resultado.anos.map((a) => a.ms)) || 1;
     $('#anos-lista').replaceChildren(
       ...resultado.anos.map((a) =>
-        el('div', { class: 'ano' }, el('div', { class: 'y' }, a.ano), el('div', { class: 'tops' }, a.top.map((t) => el('span', null, t.nome))), el('div', { class: 'h' }, horas(a.ms)))
+        el('div', { class: 'ano' },
+          el('div', { class: 'y' }, a.ano),
+          el('div', { class: 'ano-meio' },
+            el('div', { class: 'tops' }, a.top.map((t) => t.nome).join(' · ')),
+            el('span', { class: 'barra' }, el('i', { style: `width:${Math.round((a.ms / max) * 100)}%` }))),
+          el('div', { class: 'h' }, horas(a.ms)))
       )
     );
   }
@@ -621,17 +630,15 @@
       lista.replaceChildren(el('li', { class: 'nota' }, 'Nenhuma esquecida por aqui — você mantém suas favoritas vivas.'));
       return;
     }
-    const maximo = esquecidas[0].plays;
     lista.replaceChildren(
       ...esquecidas.map((f, i) =>
-        el('li', { class: 'item', style: `--p:${Math.round((f.plays / maximo) * 100)}%` },
+        el('li', { class: 'item' },
           el('span', { class: 'pos' }, i + 1),
           el('div', { class: 'capa', style: `background:${cor(f.artista)}`, 'data-imagem': chaveImagem(f, 'faixas') }, f.nome.charAt(0).toUpperCase()),
-          el('div', null,
+          el('div', { class: 'item-texto' },
             el('div', { class: 'nome' }, f.nome),
-            el('div', { class: 'sub' }, `${f.artista} · última vez em ${A.dataExtenso(f.ultimoDia)}`)
-          ),
-          el('span', { class: 'valor' }, `${num(f.plays)} vezes`)
+            el('div', { class: 'sub' }, `${f.artista} · última vez em ${A.dataExtenso(f.ultimoDia)} · ${num(f.plays)} vezes`)
+          )
         )
       )
     );

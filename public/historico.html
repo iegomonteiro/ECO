@@ -25,7 +25,7 @@
 
     <section id="entrada" class="pagina" data-aba="inicio">
       <h1>Toda a vida</h1>
-      <p class="lead">O Spotify guarda cada música que você já ouviu, com dia e hora. Peça esse arquivo e o painel mostra a sua história inteira.</p>
+      <p class="lead">Cada música que você já ouviu, com dia e hora.</p>
 
       <ol class="passos">
         <li>Entre em spotify.com/account/privacy e faça login.</li>
@@ -48,10 +48,9 @@
 
     <div id="painel" hidden>
       <div data-aba="inicio">
-      <section class="pagina" style="padding-bottom:0">
-        <h1 style="font-size:clamp(28px,4vw,44px)">Toda a vida</h1>
+      <section class="pagina pagina-inicio">
         <div id="inicio-resumo"></div>
-        <p class="resumo" id="resumo"></p>
+        <p class="resumo numero-grande" id="resumo"></p>
         <p class="resumo-sub" id="resumo-sub"></p>
 
         <div class="cartao-grafico">
@@ -93,21 +92,21 @@
       </section>
 
       <section class="bloco" data-aba="historico" hidden>
-        <h2>Ano a ano</h2>
-        <p class="nota">Os três artistas que mais tocaram em cada ano.</p>
-        <div id="anos-lista" style="margin-top:16px"></div>
+        <h2>Fases</h2>
+        <p class="nota">Quem mais tocou em cada ano.</p>
+        <div id="anos-lista"></div>
       </section>
 
       <section class="bloco" data-aba="historico" hidden>
         <h2>Mês a mês</h2>
-        <p class="nota">Quanto você ouviu em cada mês. Passe o mouse para ver o valor.</p>
+        <p class="nota">Quanto você ouviu em cada mês.</p>
         <div class="meses" id="meses-barras"></div>
         <div class="eixo" id="meses-eixo"></div>
       </section>
 
       <section class="bloco" data-aba="historico" hidden>
-        <h2>Quando você ouve</h2>
-        <p class="nota">Quanto mais forte a cor, mais música naquele dia da semana e hora.</p>
+        <h2>Mapa de horas</h2>
+        <p class="nota">Quanto mais forte a cor, mais música naquele horário.</p>
         <div class="calor" id="calor"></div>
       </section>
 
@@ -121,7 +120,7 @@
       <section class="bloco" data-aba="chat" hidden>
         <h2>Conversa com o ECO</h2>
         <p class="nota">Sua personalidade musical, a partir dos seus dados.</p>
-        <div class="chat-caixa" id="chat-mensagens" style="margin-top:18px" aria-live="polite"></div>
+        <div class="chat-caixa" id="chat-mensagens" aria-live="polite"></div>
         <div class="chat-perguntas" id="chat-perguntas"></div>
         <form class="chat-form" id="chat-form">
           <input id="chat-campo" type="text" placeholder="Pergunte sobre seu gosto…" autocomplete="off">

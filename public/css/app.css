@@ -170,3 +170,109 @@ body { padding-bottom: 104px; }
   .artista-musicas .item { grid-template-columns: 24px 48px 1fr; gap: 12px; min-height: 72px; }
   .artista-musicas .item .capa { width: 48px; height: 48px; }
 }
+
+/* redesign aprovado em tudo: Início, Histórico e varredura geral (escala 8/12/16/24/32) */
+.btn { background: var(--menta); color: #06130c; box-shadow: none; padding: 16px 28px; font-weight: 700; }
+.btn:hover { background: #9affd2; box-shadow: none; }
+.btn.sec { background: transparent; color: var(--tinta); box-shadow: inset 0 0 0 1px var(--linha); }
+.btn.sec:hover { box-shadow: inset 0 0 0 1px var(--menta); background: transparent; }
+.btn-largo { display: block; width: 100%; text-align: center; }
+.acoes-entrada { margin-top: 24px; }
+.seg button[aria-pressed='true'] { background: var(--menta); color: #06130c; font-weight: 600; }
+:focus-visible { outline-color: var(--menta); }
+.aviso { background: var(--cartao); border: 1px solid var(--linha); border-left: 3px solid var(--menta); border-radius: 16px; padding: 16px; margin-top: 24px; font-size: 14.5px; }
+
+/* listas limpas em todas as telas, sem blocos de fundo */
+.lista { margin-top: 8px; }
+.item { grid-template-columns: 28px 52px 1fr; gap: 14px; min-height: 76px; padding: 12px 4px; }
+.item::before { display: none; }
+.item .pos { font-size: 17px; font-weight: 600; }
+.item .capa { width: 52px; height: 52px; border-radius: 12px; }
+.item .nome { color: var(--tinta); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item.clicavel:hover .nome { color: var(--tinta); }
+.item .sub { margin-top: 3px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-texto { min-width: 0; }
+
+/* cartões e títulos curtos */
+.bloco { margin-top: 16px; padding: 24px; }
+.bloco h2 { font-size: 20px; }
+.bloco .nota { font-size: 13.5px; margin-top: 4px; }
+.chat-caixa { margin-top: 16px; }
+.rodape { padding-bottom: 32px; }
+
+/* início: entrada e portas */
+.hero { padding: 24px 0 0; }
+.hero h1 { font-size: clamp(32px, 7vw, 48px); }
+.hero p { font-size: 15.5px; margin-top: 12px; }
+.codigo { height: 64px; margin-top: 24px; }
+.codigo i { background: var(--menta); border-radius: 3px 3px 0 0; }
+.portas { gap: 12px; margin-top: 24px; padding-bottom: 8px; }
+.porta { padding: 24px; border-radius: 24px; background: var(--cartao); }
+.porta h2 { font-size: 22px; letter-spacing: -.02em; }
+.porta p { font-size: 14.5px; margin-top: 6px; }
+.porta:hover h2 { color: var(--tinta); }
+.porta .btn { justify-self: start; padding: 12px 22px; }
+
+/* início: conectar e escolher arquivo */
+.pagina { padding: 24px 0 32px; }
+.pagina h1 { font-size: clamp(28px, 6vw, 40px); }
+.lead { font-size: 15.5px; margin-top: 8px; }
+.passos { margin: 24px 0 0; padding: 24px 24px 24px 44px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 24px; font-size: 14.5px; gap: 12px; }
+.passos li::marker { color: var(--menta); }
+.solta { margin-top: 16px; padding: 24px; border: 1px solid var(--linha); background: var(--cartao); max-width: none; }
+.solta.sobre { border-color: var(--menta); background: rgba(125,255,196,.08); }
+.solta .acoes { display: grid; gap: 12px; width: 100%; }
+.solta .acoes .btn { width: 100%; text-align: center; }
+.privacidade { font-size: 13px; margin-top: 16px; }
+#estado-leitura { color: var(--apagado); font-size: 14px; }
+#estado-leitura:empty { display: none; }
+
+/* início: resumo e destaque */
+.pagina-inicio { padding-bottom: 0; }
+.resumo { margin-top: 8px; max-width: none; }
+.resumo-sub { margin-top: 16px; font-size: 14.5px; }
+.destaque { padding: 24px 0 0; gap: 24px; }
+.destaque .quem { font-size: 14.5px; margin-bottom: 8px; }
+.destaque h1 { font-size: clamp(36px, 8vw, 56px); letter-spacing: -.03em; line-height: 1.05; }
+.foto { border-radius: 24px; }
+.foto img { filter: none; }
+.foto::after { display: none; }
+.bloco-periodo { padding: 16px 24px; }
+.bloco-periodo .ferramentas { margin: 0; justify-content: space-between; }
+.barras-genero { gap: 12px; margin-top: 16px; }
+.genero { grid-template-columns: 130px 1fr; gap: 16px; font-size: 14.5px; }
+.genero i { height: 10px; }
+.duas { gap: 16px; }
+.duas h2 { font-size: 20px; }
+
+/* histórico: fases, meses, mapa, recordes */
+#anos-lista { margin-top: 8px; }
+.ano { grid-template-columns: 56px 1fr auto; gap: 16px; align-items: center; padding: 14px 4px; }
+.ano .y { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.ano-meio { min-width: 0; display: grid; gap: 8px; }
+.ano .tops { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ano .barra { display: block; height: 8px; border-radius: 999px; background: rgba(255,255,255,.06); overflow: hidden; }
+.ano .barra i { display: block; height: 100%; border-radius: 999px; background: var(--menta); }
+.ano .h { font-size: 14px; }
+.meses { height: 140px; margin-top: 16px; gap: 3px; }
+.meses i { background: var(--menta); border-radius: 3px 3px 0 0; opacity: .85; }
+.calor { margin-top: 16px; gap: 3px; }
+.calor .c { background: var(--menta); border-radius: 3px; }
+.recordes { grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.recordes > div { background: rgba(255,255,255,.03); border: 1px solid var(--linha); border-radius: 18px; padding: 16px; }
+.recordes dt { font-size: 13px; }
+.recordes dd { font-size: 21px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; }
+.recordes dd small { font-size: 13px; margin-top: 6px; line-height: 1.45; }
+#esquecidas-lista .nota { padding: 16px 4px; font-size: 14.5px; color: var(--apagado); }
+#dica { border-radius: 12px; }
+
+@media (max-width: 520px) {
+  .item { grid-template-columns: 24px 48px 1fr; gap: 12px; min-height: 72px; }
+  .item .capa { width: 48px; height: 48px; }
+  .bloco { padding: 18px; }
+  .genero { grid-template-columns: 104px 1fr; }
+  .ano { grid-template-columns: 48px 1fr auto; gap: 12px; }
+  .recordes { grid-template-columns: 1fr; }
+  .passos { padding: 20px 20px 20px 40px; }
+  .solta { padding: 20px; }
+}

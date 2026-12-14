@@ -50,7 +50,7 @@
     const capa = imagem
       ? el('img', { class: 'capa', src: imagem, alt: '', loading: 'lazy', width: 52, height: 52 })
       : el('div', { class: 'capa', style: `background:${cor(nomeParaCor)}` }, nome.charAt(0).toUpperCase());
-    return el('li', { class: 'item' + (aoClicar ? ' clicavel' : ''), onclick: aoClicar || null }, el('span', { class: 'pos' }, pos), capa, el('div', null, el('div', { class: 'nome' }, nome), el('div', { class: 'sub' }, sub)));
+    return el('li', { class: 'item' + (aoClicar ? ' clicavel' : ''), onclick: aoClicar || null }, el('span', { class: 'pos' }, pos), capa, el('div', { class: 'item-texto' }, el('div', { class: 'nome' }, nome), el('div', { class: 'sub' }, sub)));
   }
 
   function renderDestaque(artistas, usuario) {
@@ -135,8 +135,7 @@
           { class: 'item' },
           el('span', { class: 'pos' }, ''),
           capa ? el('img', { class: 'capa', src: capa, alt: '', loading: 'lazy', width: 52, height: 52 }) : el('div', { class: 'capa', style: `background:${cor(t.name)}` }, t.name.charAt(0).toUpperCase()),
-          el('div', null, el('div', { class: 'nome' }, t.name), el('div', { class: 'sub' }, t.artists.map((a) => a.name).join(', '))),
-          el('span', { class: 'valor' }, quando)
+          el('div', { class: 'item-texto' }, el('div', { class: 'nome' }, t.name), el('div', { class: 'sub' }, `${t.artists.map((a) => a.name).join(', ')} · ${quando}`))
         );
       })
     );
