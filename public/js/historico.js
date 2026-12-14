@@ -63,7 +63,7 @@
     const zip = await window.JSZip.loadAsync(arquivo);
     const saida = [];
     for (const nome of Object.keys(zip.files)) {
-      if (!/(Streaming_?History_?Audio|StreamingHistory)[^/]*\.json$/i.test(nome)) continue;
+      if (!/\.json$/i.test(nome)) continue;
       for (const item of lerJson(await zip.files[nome].async('string'), nome)) saida.push(item);
     }
     return saida;
@@ -77,8 +77,10 @@
       for (const f of arquivos) {
         i += 1;
         $('#estado-leitura').textContent = `Lendo ${i} de ${arquivos.length}: ${f.name}`;
-        if (/\.zip$/i.test(f.name)) for (const x of await lerZip(f)) entradas.push(x);
-        else if (/\.json$/i.test(f.name)) for (const x of lerJson(await f.text(), f.name)) entradas.push(x);
+        const cabeca = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+        const ehZip = cabeca[0] === 0x50 && cabeca[1] === 0x4b; // "PK": zip mesmo sem extensao (celular)
+        if (ehZip || /\.zip$/i.test(f.name)) for (const x of await lerZip(f)) entradas.push(x);
+        else for (const x of lerJson(await f.text(), f.name)) entradas.push(x);
       }
     } catch (e) {
       $('#estado-leitura').textContent = '';
@@ -91,7 +93,7 @@
   function abrir(entradas, demo, guardado) {
     plays = guardado ? entradas : A.normalizarTudo(entradas);
     if (!plays.length) {
-      return avisar('Não encontrei músicas nesses arquivos. Procure os que começam com "Streaming_History_Audio" e escolha todos de uma vez.');
+      return avisar('Não encontrei músicas nesses arquivos. Escolha o .zip do histórico estendido do Spotify ou os arquivos que começam com "Streaming_History_Audio", todos de uma vez.');
     }
     $('#entrada').hidden = true;
     $('#painel').hidden = false;
