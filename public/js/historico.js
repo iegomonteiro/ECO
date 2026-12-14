@@ -40,10 +40,12 @@
 
   function lerJson(texto, nome) {
     try {
-      const dados = JSON.parse(texto);
-      return Array.isArray(dados) ? dados : [];
+      const dados = JSON.parse(texto.replace(/^\uFEFF/, ''));
+      if (Array.isArray(dados)) return dados;
+      if (dados && Array.isArray(dados.items)) return dados.items;
+      return [];
     } catch {
-      throw new Error(`Não consegui ler ${nome}: o arquivo não é um JSON válido.`);
+      return []; // arquivo que nao e historico nao derruba a leitura dos outros
     }
   }
 
@@ -62,7 +64,9 @@
     await carregarJSZip();
     const zip = await window.JSZip.loadAsync(arquivo);
     const saida = [];
-    for (const nome of Object.keys(zip.files)) {
+    const nomes = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
+    window.__ecoUltimoZip = nomes.slice(0, 30);
+    for (const nome of nomes) {
       if (!/\.json$/i.test(nome)) continue;
       for (const item of lerJson(await zip.files[nome].async('string'), nome)) saida.push(item);
     }
@@ -93,7 +97,8 @@
   function abrir(entradas, demo, guardado) {
     plays = guardado ? entradas : A.normalizarTudo(entradas);
     if (!plays.length) {
-      return avisar('Não encontrei músicas nesses arquivos. Escolha o .zip do histórico estendido do Spotify ou os arquivos que começam com "Streaming_History_Audio", todos de uma vez.');
+      const dentro = (window.__ecoUltimoZip || []).join(', ');
+      return avisar('Não encontrei músicas nesses arquivos. Escolha o .zip do histórico estendido do Spotify ou os arquivos que começam com "Streaming_History_Audio", todos de uma vez.' + (dentro ? ' Dentro do zip eu vi: ' + dentro : ''));
     }
     $('#entrada').hidden = true;
     $('#painel').hidden = false;
