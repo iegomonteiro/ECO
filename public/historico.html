@@ -54,31 +54,29 @@
         <p class="resumo" id="resumo"></p>
         <p class="resumo-sub" id="resumo-sub"></p>
 
-        <div class="faixa-codigo">
+        <div class="cartao-grafico">
+          <h2>Seus dias</h2>
           <canvas id="codigo" role="img" aria-label="Uma linha para cada dia do seu histórico. A altura mostra quanto você ouviu; a cor, o artista do dia."></canvas>
+          <div class="codigo-eixo" id="codigo-eixo" aria-hidden="true"></div>
           <p class="legenda">Cada linha é um dia. A altura mostra quanto você ouviu; a cor, o artista mais ouvido daquele dia.</p>
         </div>
 
-        <div class="ferramentas" style="margin-top:32px">
-          <label for="excluidos">Ignorar artistas:</label>
-          <input id="excluidos" class="campo" type="text" placeholder="Nomes separados por vírgula">
-          <button type="button" class="btn sec" id="aplicar">Aplicar</button>
-          <button type="button" class="btn sec" id="trocar">Trocar arquivos</button>
-          <button type="button" class="btn" id="cartao">Baixar meu cartão</button>
-          <button type="button" class="btn sec" id="apagar" hidden>Apagar histórico guardado</button>
-        </div>
+        <button type="button" class="btn btn-cartao" id="cartao">Baixar meu cartão</button>
+        <button type="button" class="ajustes-item" id="abrir-ajustes" aria-haspopup="dialog">
+          <span>Ajustes do histórico</span><span aria-hidden="true">›</span>
+        </button>
       </section>
 
       </div>
       <section class="bloco" data-aba="artistas" hidden>
-        <h2>Seus favoritos de todos os tempos</h2>
-        <div class="ferramentas">
-          <div class="seg" role="group" aria-label="O que listar">
+        <h2>Favoritos</h2>
+        <div class="favoritos-controles">
+          <div class="seg seg-discreto" role="group" aria-label="O que listar">
             <button type="button" data-entidade="artistas" aria-pressed="true">Artistas</button>
             <button type="button" data-entidade="faixas" aria-pressed="false">Músicas</button>
             <button type="button" data-entidade="albuns" aria-pressed="false">Álbuns</button>
           </div>
-          <div class="seg" role="group" aria-label="Ordenar por">
+          <div class="seg seg-pequeno" role="group" aria-label="Ordenar por">
             <button type="button" data-metrica="ms" aria-pressed="true">Por horas</button>
             <button type="button" data-metrica="plays" aria-pressed="false">Por reproduções</button>
           </div>
@@ -133,9 +131,24 @@
   </main>
 
   <footer class="rodape">
-    <div class="wrap">Seu histórico é lido no seu navegador e não sai dele. Só os nomes dos favoritos são consultados para buscar as imagens.</div>
-    <div class="wrap" style="margin-top:6px;opacity:.75">Desenvolvido por <a href="https://github.com/iegomonteiro" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;font-weight:600">Iego</a></div>
+    <div class="wrap">Seu histórico é lido no seu navegador e não sai dele.</div>
+    <div class="wrap rodape-credito">Desenvolvido por <a href="https://github.com/iegomonteiro" target="_blank" rel="noopener">Iego</a></div>
   </footer>
+
+  <div class="folha-fundo" id="ajustes-fundo" hidden></div>
+  <section class="folha-ajustes" id="folha-ajustes" role="dialog" aria-modal="true" aria-labelledby="ajustes-titulo" hidden>
+    <div class="folha-topo">
+      <h2 id="ajustes-titulo">Ajustes do histórico</h2>
+      <button type="button" class="folha-fechar" id="fechar-ajustes" aria-label="Fechar ajustes">×</button>
+    </div>
+    <label class="ajustes-rotulo" for="excluidos">Ignorar artistas</label>
+    <div class="ajustes-linha">
+      <input id="excluidos" class="campo" type="text" placeholder="Nomes separados por vírgula">
+      <button type="button" class="btn sec" id="aplicar">Aplicar</button>
+    </div>
+    <button type="button" class="ajustes-acao" id="trocar">Trocar arquivos</button>
+    <button type="button" class="ajustes-acao perigo" id="apagar" hidden>Apagar histórico guardado</button>
+  </section>
 
 
   <nav class="abas" aria-label="Abas do ECO">

@@ -162,6 +162,18 @@
       g.fillStyle = c.ms > 0 ? cor(c.artista, 60) : 'rgba(143,152,171,0.25)';
       g.fillRect(i * lc, alt - h, Math.max(lc - (lc > 3 ? 1 : 0), 0.8), h);
     });
+
+    const eixo = $('#codigo-eixo');
+    if (eixo && serie.length) {
+      const anoDe = (dia) => new Date(dia * 864e5).getUTCFullYear();
+      const primeiro = anoDe(serie[0].dia);
+      const ultimo = anoDe(serie[serie.length - 1].dia);
+      const anos = [];
+      for (let a = primeiro; a <= ultimo; a++) anos.push(a);
+      const passoAnos = Math.max(1, Math.ceil(anos.length / Math.max(2, Math.floor(larg / 72))));
+      eixo.replaceChildren(...anos.filter((a, i) => i % passoAnos === 0 || a === ultimo)
+        .map((a) => el('span', null, a === ultimo && ultimo > primeiro ? 'hoje' : String(a))));
+    }
   }
 
   function ligarDicaDoCodigo() {
@@ -188,23 +200,20 @@
     const fonte = { artistas: r.artistas, faixas: r.faixas, albuns: r.albuns }[estado.entidade];
     const chave = estado.metrica === 'ms' ? 'ms' : 'plays';
     const topo = [...fonte].sort((a, b) => b[chave] - a[chave]).slice(0, 25);
-    const maximo = topo[0] ? topo[0][chave] : 1;
     $('#top-lista').replaceChildren(
       ...topo.map((x, i) => {
-        const sub = estado.entidade === 'artistas' ? (estado.metrica === 'ms' ? `${num(x.plays)} reproduções` : horas(x.ms)) : x.artista;
-        const valor = estado.metrica === 'ms' ? horas(x.ms) : `${num(x.plays)} vezes`;
+        const numeros = `${num(x.plays)} reproduções · ${horas(x.ms)}`;
+        const sub = estado.entidade === 'artistas' ? numeros : `${x.artista} · ${numeros}`;
         return el(
           'li',
           {
             class: 'item' + (estado.entidade === 'artistas' ? ' clicavel' : ''),
-            style: `--p:${Math.round((x[chave] / maximo) * 100)}%`,
             title: estado.entidade === 'artistas' ? 'Explorar ' + x.nome : '',
             onclick: estado.entidade === 'artistas' ? () => explorarArtista(x.nome) : null,
           },
           el('span', { class: 'pos' }, i + 1),
           el('div', { class: 'capa', style: `background:${cor(x.artista || x.nome)}`, 'data-imagem': chaveImagem(x) }, (x.nome || '?').charAt(0).toUpperCase()),
-          el('div', null, el('div', { class: 'nome' }, x.nome), el('div', { class: 'sub' }, sub)),
-          el('span', { class: 'valor' }, valor)
+          el('div', { class: 'item-texto' }, el('div', { class: 'nome' }, x.nome), el('div', { class: 'sub' }, sub))
         );
       })
     );
@@ -771,7 +780,16 @@
     seletor.addEventListener('change', () => seletor.files.length && lerArquivos([...seletor.files]));
     $('#demo').addEventListener('click', () => abrir(window.gerarDemo(), true));
     $('#cartao').addEventListener('click', baixarCartao);
-    $('#apagar').addEventListener('click', apagarGuardado);
+    $('#apagar').addEventListener('click', () => { fecharAjustes(); apagarGuardado(); });
+
+    const folha = $('#folha-ajustes');
+    const fundo = $('#ajustes-fundo');
+    function abrirAjustes() { folha.hidden = false; fundo.hidden = false; }
+    function fecharAjustes() { folha.hidden = true; fundo.hidden = true; }
+    $('#abrir-ajustes').addEventListener('click', abrirAjustes);
+    $('#fechar-ajustes').addEventListener('click', fecharAjustes);
+    fundo.addEventListener('click', fecharAjustes);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharAjustes(); });
 
     entrada.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -787,11 +805,13 @@
     $('#aplicar').addEventListener('click', () => {
       salvarExcluidos($('#excluidos').value);
       recalcular();
+      fecharAjustes();
     });
     $('#excluidos').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') $('#aplicar').click();
     });
     $('#trocar').addEventListener('click', () => {
+      fecharAjustes();
       $('#painel').hidden = true;
       $('#entrada').hidden = false;
       $('#arquivos').value = '';
