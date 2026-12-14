@@ -118,6 +118,7 @@
     renderCalor();
     renderRecordes();
     renderEsquecidas();
+    publicarDados();
   }
 
   // ---------- resumo ----------
@@ -596,6 +597,7 @@
       .filter((f) => f.plays >= 20 && f.ultimoDia < limite)
       .sort((a, b) => b.plays - a.plays)
       .slice(0, 10);
+    window.__ecoEsquecidas = esquecidas;
     const lista = $('#esquecidas-lista');
     if (!esquecidas.length) {
       lista.replaceChildren(el('li', { class: 'nota' }, 'Nenhuma esquecida por aqui — você mantém suas favoritas vivas.'));
@@ -649,7 +651,7 @@
     g.fillText('E C O', margem, 150);
     g.fillStyle = '#9fa6a1';
     g.font = '500 30px Inter, system-ui, sans-serif';
-    g.fillText('YOUR MUSIC. YOUR HISTORY.', margem, 205);
+    g.fillText('seu gosto musical, em eco', margem, 205);
 
     const horasTotal = Math.round(r.totalMs / 3600000);
     g.fillStyle = '#d7d5df';
@@ -727,6 +729,37 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }, 'image/png');
+  }
+
+  // ---------- dados para o resumo e o chat ----------
+  function publicarDados() {
+    if (!resultado) return;
+    const r = resultado;
+    const topArtistas = [...r.artistas].sort((a, b) => b.ms - a.ms).slice(0, 10)
+      .map((a) => ({ nome: a.nome, ms: a.ms, plays: a.plays }));
+    window.EcoDados = {
+      fonte: 'historico',
+      totalMs: r.totalMs,
+      totalPlays: r.total,
+      totalArtistas: r.artistas.length,
+      topArtistas,
+      generos: [],
+      anos: r.anos.map((a) => ({ ano: a.ano, top: a.top.map((t) => t.nome) })),
+      esquecidas: window.__ecoEsquecidas || [],
+      horaFavorita: r.recordes.horaFavorita,
+      sequencia: r.recordes.sequencia.n,
+      repetida: r.recordes.repetida,
+    };
+    document.dispatchEvent(new CustomEvent('eco:dados', { detail: window.EcoDados }));
+    const alvo = document.getElementById('inicio-resumo');
+    if (alvo) {
+      const minutos = Math.round(r.totalMs / 60000);
+      alvo.replaceChildren(
+        el('div', { class: 'numero-grande' }, num(minutos), el('small', null, 'minutos de música na sua vida')),
+        el('p', { class: 'nota', style: 'margin-top:14px' },
+          `Artista do momento da sua história: ${topArtistas[0] ? topArtistas[0].nome : '—'} · ${num(r.total)} reproduções · ${num(r.artistas.length)} artistas.`)
+      );
+    }
   }
 
   // ---------- eventos ----------

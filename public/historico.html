@@ -9,24 +9,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/tema.css">
+  <link rel="stylesheet" href="/css/app.css">
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js" defer></script>
 </head>
 <body>
   <header class="topo">
     <div class="wrap">
-      <a class="marca" href="/">Eco</a>
-      <nav aria-label="Principal">
-        <a href="/ano.html">12 meses</a>
-        <a href="/historico.html" aria-current="page">Toda a vida</a>
-      </nav>
+      <a class="marca" href="/">ECO<small>seu gosto musical, em eco</small></a>
     </div>
   </header>
 
   <main class="wrap">
     <p id="aviso" class="aviso" role="status" hidden></p>
 
-    <section id="entrada" class="pagina">
+    <section id="entrada" class="pagina" data-aba="inicio">
       <h1>Toda a vida</h1>
       <p class="lead">O Spotify guarda cada música que você já ouviu, com dia e hora. Peça esse arquivo e o painel mostra a sua história inteira.</p>
 
@@ -50,8 +47,10 @@
     </section>
 
     <div id="painel" hidden>
+      <div data-aba="inicio">
       <section class="pagina" style="padding-bottom:0">
         <h1 style="font-size:clamp(28px,4vw,44px)">Toda a vida</h1>
+        <div id="inicio-resumo"></div>
         <p class="resumo" id="resumo"></p>
         <p class="resumo-sub" id="resumo-sub"></p>
 
@@ -70,7 +69,8 @@
         </div>
       </section>
 
-      <section class="bloco">
+      </div>
+      <section class="bloco" data-aba="artistas" hidden>
         <h2>Seus favoritos de todos os tempos</h2>
         <div class="ferramentas">
           <div class="seg" role="group" aria-label="O que listar">
@@ -88,36 +88,48 @@
 
       <section class="bloco" id="artista-detalhe" hidden></section>
 
-      <section class="bloco">
+      <section class="bloco" data-aba="historico" hidden>
         <h2>Esquecidas</h2>
         <p class="nota">Músicas que você ouvia muito e não tocam há mais de dois anos.</p>
         <ol class="lista" id="esquecidas-lista"></ol>
       </section>
 
-      <section class="bloco">
+      <section class="bloco" data-aba="historico" hidden>
         <h2>Ano a ano</h2>
         <p class="nota">Os três artistas que mais tocaram em cada ano.</p>
         <div id="anos-lista" style="margin-top:16px"></div>
       </section>
 
-      <section class="bloco">
+      <section class="bloco" data-aba="historico" hidden>
         <h2>Mês a mês</h2>
         <p class="nota">Quanto você ouviu em cada mês. Passe o mouse para ver o valor.</p>
         <div class="meses" id="meses-barras"></div>
         <div class="eixo" id="meses-eixo"></div>
       </section>
 
-      <section class="bloco">
+      <section class="bloco" data-aba="historico" hidden>
         <h2>Quando você ouve</h2>
         <p class="nota">Quanto mais forte a cor, mais música naquele dia da semana e hora.</p>
         <div class="calor" id="calor"></div>
       </section>
 
-      <section class="bloco">
+      <section class="bloco" data-aba="historico" hidden>
         <h2>Recordes</h2>
         <dl class="recordes" id="recordes"></dl>
       </section>
+
     </div>
+
+      <section class="bloco" data-aba="chat" hidden>
+        <h2>Conversa com o ECO</h2>
+        <p class="nota">Sua personalidade musical, a partir dos seus dados.</p>
+        <div class="chat-caixa" id="chat-mensagens" style="margin-top:18px" aria-live="polite"></div>
+        <div class="chat-perguntas" id="chat-perguntas"></div>
+        <form class="chat-form" id="chat-form">
+          <input id="chat-campo" type="text" placeholder="Pergunte sobre seu gosto…" autocomplete="off">
+          <button type="submit">Enviar</button>
+        </form>
+      </section>
   </main>
 
   <footer class="rodape">
@@ -125,10 +137,19 @@
     <div class="wrap" style="margin-top:6px;opacity:.75">Desenvolvido por <a href="https://github.com/iegomonteiro" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;font-weight:600">Iego</a></div>
   </footer>
 
+
+  <nav class="abas" aria-label="Abas do ECO">
+    <button type="button" data-aba-btn="inicio" aria-selected="true">Início</button>
+    <button type="button" data-aba-btn="artistas" aria-selected="false">Artistas</button>
+    <button type="button" data-aba-btn="historico" aria-selected="false">Histórico</button>
+    <button type="button" data-aba-btn="chat" aria-selected="false">Chat</button>
+  </nav>
   <script src="/js/util.js"></script>
   <script src="/js/analise.js"></script>
   <script src="/js/demo.js"></script>
   <script src="/js/historico.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/chat.js"></script>
   <script src="/js/efeitos.js" defer></script>
 </body>
 </html>

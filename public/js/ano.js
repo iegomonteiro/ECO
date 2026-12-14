@@ -46,11 +46,11 @@
     return (ordenadas.find((i) => i.width >= minimo) || ordenadas[ordenadas.length - 1]).url;
   }
 
-  function linha(pos, imagem, nome, sub, nomeParaCor) {
+  function linha(pos, imagem, nome, sub, nomeParaCor, aoClicar) {
     const capa = imagem
       ? el('img', { class: 'capa', src: imagem, alt: '', loading: 'lazy', width: 52, height: 52 })
       : el('div', { class: 'capa', style: `background:${cor(nomeParaCor)}` }, nome.charAt(0).toUpperCase());
-    return el('li', { class: 'item' }, el('span', { class: 'pos' }, pos), capa, el('div', null, el('div', { class: 'nome' }, nome), el('div', { class: 'sub' }, sub)));
+    return el('li', { class: 'item' + (aoClicar ? ' clicavel' : ''), onclick: aoClicar || null }, el('span', { class: 'pos' }, pos), capa, el('div', null, el('div', { class: 'nome' }, nome), el('div', { class: 'sub' }, sub)));
   }
 
   function renderDestaque(artistas, usuario) {
@@ -71,8 +71,25 @@
   function renderArtistas(artistas) {
     const lista = $('#artistas');
     lista.replaceChildren(
-      ...artistas.items.slice(0, 20).map((a, i) => linha(i + 1, foto(a.images, 100), a.name, (a.genres || []).slice(0, 2).join(', ') || 'Artista', a.name))
+      ...artistas.items.slice(0, 20).map((a, i) => linha(i + 1, foto(a.images, 100), a.name, (a.genres || []).slice(0, 2).join(', ') || 'Artista', a.name, () => detalheArtista(a, i + 1)))
     );
+  }
+
+  function detalheArtista(a, pos) {
+    const secao = document.getElementById('artista-detalhe');
+    if (!secao) return;
+    const imagem = foto(a.images, 300);
+    secao.replaceChildren(
+      el('div', { class: 'detalhe-topo' },
+        imagem ? el('div', { class: 'detalhe-foto' }, el('img', { src: imagem, alt: '' })) : el('div', { class: 'detalhe-foto', style: `background:${cor(a.name)}` }, a.name.charAt(0).toUpperCase()),
+        el('div', null,
+          el('h2', { style: 'margin:0' }, a.name),
+          el('p', { class: 'nota', style: 'margin:6px 0 0' }, `Seu artista nº ${pos} ${periodo.frase}.`)),
+        el('button', { type: 'button', class: 'btn sec', style: 'margin-left:auto', onclick: () => { secao.hidden = true; } }, 'Fechar')),
+      el('p', { class: 'nota', style: 'margin-top:18px' },
+        (a.genres && a.genres.length) ? 'Gêneros: ' + a.genres.join(', ') + '.' : 'O Spotify não lista gêneros para este artista.')
+    );
+    secao.hidden = false;
   }
 
   function renderFaixas(faixas) {
@@ -116,6 +133,21 @@
     );
   }
 
+  function publicarDados(artistas) {
+    const pesos = new Map();
+    artistas.items.forEach((a, i) => {
+      for (const g of a.genres || []) pesos.set(g, (pesos.get(g) || 0) + (artistas.items.length - i));
+    });
+    window.EcoDados = {
+      fonte: 'ano',
+      topArtistas: artistas.items.slice(0, 10).map((a) => ({ nome: a.name, generos: a.genres || [] })),
+      generos: [...pesos.entries()].sort((a, b) => b[1] - a[1]).map(([nome, peso]) => ({ nome, peso })),
+      anos: [],
+      esquecidas: [],
+    };
+    document.dispatchEvent(new CustomEvent('eco:dados', { detail: window.EcoDados }));
+  }
+
   async function carregarPeriodo() {
     aviso('');
     try {
@@ -124,6 +156,7 @@
       renderArtistas(artistas);
       renderFaixas(faixas);
       renderGeneros(artistas);
+      publicarDados(artistas);
     } catch (e) {
       tratarErro(e);
     }

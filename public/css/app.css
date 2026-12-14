@@ -1,0 +1,78 @@
+/* ECO novo: app de celular com abas. Carregado depois de style.css e tema.css. */
+:root { --menta: #7dffc4; --cartao: rgba(16, 37, 26, .55); }
+body { padding-bottom: 104px; }
+.wrap { max-width: 880px; padding: 0 20px; }
+
+/* marca grande, sem nome gigante em inglês */
+.topo { border-bottom: 0; background: transparent; backdrop-filter: none; position: static; }
+.topo .wrap { height: auto; padding-top: 26px; padding-bottom: 6px; align-items: flex-end; }
+.marca { font-size: 44px; letter-spacing: .14em; line-height: 1; color: var(--tinta); }
+.marca small { display: block; font-size: 13px; letter-spacing: .02em; text-transform: none; color: var(--apagado); font-weight: 500; margin-top: 6px; }
+.topo nav { display: none; }
+
+.hero { padding: 34px 0 8px; }
+.hero h1 { font-size: clamp(34px, 8vw, 56px); text-transform: none; letter-spacing: -.03em; }
+.hero p { font-size: 16px; margin-top: 14px; }
+.codigo { height: 72px; margin-top: 30px; }
+.portas { display: grid; gap: 14px; padding-bottom: 20px; margin-top: 26px; }
+.porta { padding: 22px; grid-template-columns: 1fr; gap: 14px; }
+.porta h2 { font-size: 26px; }
+.porta p { font-size: 15px; }
+
+.pagina { padding: 26px 0 40px; }
+.pagina h1 { font-size: clamp(30px, 7vw, 44px); text-transform: none; letter-spacing: -.03em; }
+.lead { font-size: 16px; }
+.bloco { margin-top: 18px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 24px; padding: 22px; }
+.bloco h2 { font-size: 24px; letter-spacing: -.02em; }
+.resumo { font-size: clamp(28px, 6vw, 42px); }
+#codigo { height: 150px; }
+.ano .y { font-size: 30px; }
+.item { grid-template-columns: 34px 52px 1fr auto; gap: 12px; padding: 10px 6px; }
+.item .pos { font-size: 20px; }
+.solta { padding: 24px; border-radius: 24px; }
+.destaque { grid-template-columns: 1fr; gap: 20px; padding: 26px 0 8px; }
+.destaque h1 { font-size: clamp(34px, 8vw, 54px); }
+.foto { border-radius: 24px; max-width: 420px; }
+.duas { grid-template-columns: 1fr; gap: 18px; }
+.rodape { border-top: 0; text-align: center; padding: 18px 0 8px; }
+
+/* abas inferiores */
+.abas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 20; display: flex; gap: 4px; background: rgba(10, 18, 13, .92); border: 1px solid var(--linha); border-radius: 999px; padding: 6px; backdrop-filter: blur(16px); box-shadow: 0 18px 50px rgba(0,0,0,.5); max-width: calc(100vw - 24px); }
+.abas button, .abas a { appearance: none; border: 0; background: transparent; color: var(--apagado); font: inherit; font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 999px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.abas button[aria-selected='true'], .abas a[aria-current='page'] { background: var(--menta); color: #06130c; }
+[data-aba] { animation: abaEntra .25s ease; }
+@keyframes abaEntra { from { opacity: 0; transform: translateY(6px); } }
+
+/* resumo do início */
+.numero-grande { font-size: clamp(52px, 13vw, 84px); font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--tinta); }
+.numero-grande small { display: block; font-size: 15px; letter-spacing: 0; color: var(--apagado); font-weight: 500; margin-top: 8px; }
+.genero i { background: var(--menta); border-radius: 999px; }
+
+/* folha inferior do artista */
+#artista-detalhe { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 30; width: min(680px, 100vw); max-height: 86dvh; overflow: auto; background: #0c1710; border: 1px solid var(--linha); border-bottom: 0; border-radius: 28px 28px 0 0; padding: 24px 22px calc(28px + env(safe-area-inset-bottom)); margin: 0; box-shadow: 0 -24px 70px rgba(0,0,0,.6); }
+#artista-detalhe::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 99px; background: var(--linha); margin: 0 auto 18px; }
+
+/* chat */
+.chat-caixa { display: grid; gap: 12px; }
+.chat-msg { max-width: 88%; padding: 14px 16px; border-radius: 20px; line-height: 1.55; font-size: 15px; white-space: pre-wrap; }
+.chat-msg.eco { background: var(--cartao); border: 1px solid var(--linha); border-bottom-left-radius: 6px; justify-self: start; }
+.chat-msg.eu { background: var(--menta); color: #06130c; border-bottom-right-radius: 6px; justify-self: end; font-weight: 500; }
+.chat-perguntas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chat-perguntas button { border: 1px solid var(--linha); background: transparent; color: var(--tinta); border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.chat-perguntas button:hover { border-color: var(--menta); color: var(--menta); }
+.chat-form { display: flex; gap: 10px; margin-top: 16px; }
+.chat-form input { flex: 1; min-width: 0; background: rgba(255,255,255,.05); border: 1px solid var(--linha); border-radius: 999px; padding: 13px 18px; font: inherit; color: var(--tinta); }
+.chat-form button { border: 0; background: var(--menta); color: #06130c; font: inherit; font-weight: 700; border-radius: 999px; padding: 13px 20px; cursor: pointer; }
+
+@media (min-width: 900px) {
+  .duas { grid-template-columns: 1fr 1fr; }
+  .destaque { grid-template-columns: 1.2fr .8fr; align-items: center; }
+  .abas button, .abas a { padding: 11px 22px; font-size: 14px; }
+}
+@media (max-width: 520px) {
+  .item { grid-template-columns: 28px 46px 1fr; }
+  .item .valor { grid-column: 3; text-align: left; }
+  .item .capa { width: 46px; height: 46px; }
+  .bloco { padding: 18px; }
+  .abas button, .abas a { padding: 10px 12px; }
+}
