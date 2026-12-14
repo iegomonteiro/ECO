@@ -354,10 +354,10 @@
 
     g.fillStyle = '#9fa6a1';
     g.font = '400 32px Inter, system-ui, sans-serif';
-    g.fillText(`${num(r.total)} reproduções · ${num(r.artistas.length)} artistas · ${num(r.diasComMusica)} dias com música`, margem, H - 130);
+    g.fillText(cortar(`${num(r.total)} reproduções · ${num(r.artistas.length)} artistas · ${num(r.diasComMusica)} dias com música`, largura), margem, H - 130);
     g.fillStyle = '#b5ff70';
     g.font = '600 32px Inter, system-ui, sans-serif';
-    g.fillText('Feito com o Eco — meu histórico não saiu do meu navegador.', margem, H - 75);
+    g.fillText(cortar('Feito com o Eco · meu histórico ficou no meu navegador.', largura), margem, H - 75);
 
     tela.toBlob((blob) => {
       if (!blob) return avisar('Não consegui gerar o cartão neste navegador.');
