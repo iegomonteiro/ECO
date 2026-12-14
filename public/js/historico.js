@@ -40,12 +40,10 @@
 
   function lerJson(texto, nome) {
     try {
-      const dados = JSON.parse(texto.replace(/^\uFEFF/, ''));
-      if (Array.isArray(dados)) return dados;
-      if (dados && Array.isArray(dados.items)) return dados.items;
-      return [];
+      const dados = JSON.parse(texto);
+      return Array.isArray(dados) ? dados : [];
     } catch {
-      return []; // arquivo que nao e historico nao derruba a leitura dos outros
+      throw new Error(`Não consegui ler ${nome}: o arquivo não é um JSON válido.`);
     }
   }
 
@@ -64,10 +62,8 @@
     await carregarJSZip();
     const zip = await window.JSZip.loadAsync(arquivo);
     const saida = [];
-    const nomes = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
-    window.__ecoUltimoZip = nomes.slice(0, 30);
-    for (const nome of nomes) {
-      if (!/\.json$/i.test(nome)) continue;
+    for (const nome of Object.keys(zip.files)) {
+      if (!/(Streaming_?History_?Audio|StreamingHistory)[^/]*\.json$/i.test(nome)) continue;
       for (const item of lerJson(await zip.files[nome].async('string'), nome)) saida.push(item);
     }
     return saida;
@@ -81,10 +77,8 @@
       for (const f of arquivos) {
         i += 1;
         $('#estado-leitura').textContent = `Lendo ${i} de ${arquivos.length}: ${f.name}`;
-        const cabeca = new Uint8Array(await f.slice(0, 4).arrayBuffer());
-        const ehZip = cabeca[0] === 0x50 && cabeca[1] === 0x4b; // "PK": zip mesmo sem extensao (celular)
-        if (ehZip || /\.zip$/i.test(f.name)) for (const x of await lerZip(f)) entradas.push(x);
-        else for (const x of lerJson(await f.text(), f.name)) entradas.push(x);
+        if (/\.zip$/i.test(f.name)) for (const x of await lerZip(f)) entradas.push(x);
+        else if (/\.json$/i.test(f.name)) for (const x of lerJson(await f.text(), f.name)) entradas.push(x);
       }
     } catch (e) {
       $('#estado-leitura').textContent = '';
@@ -97,8 +91,7 @@
   function abrir(entradas, demo, guardado) {
     plays = guardado ? entradas : A.normalizarTudo(entradas);
     if (!plays.length) {
-      const dentro = (window.__ecoUltimoZip || []).join(', ');
-      return avisar('Não encontrei músicas nesses arquivos. Escolha o .zip do histórico estendido do Spotify ou os arquivos que começam com "Streaming_History_Audio", todos de uma vez.' + (dentro ? ' Dentro do zip eu vi: ' + dentro : ''));
+      return avisar('Não encontrei músicas nesses arquivos. Procure os que começam com "Streaming_History_Audio" e escolha todos de uma vez.');
     }
     $('#entrada').hidden = true;
     $('#painel').hidden = false;
