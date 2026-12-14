@@ -208,7 +208,7 @@
   // ---------- imagens dos favoritos ----------
   // Fotos de artistas vêm da Wikipedia; capas de músicas e álbuns, da loja da Apple.
   // Só o nome é consultado — o histórico continua no navegador. Resultados ficam em cache local.
-  const CHAVE_IMAGENS = 'eco.imagens.v1';
+  const CHAVE_IMAGENS = 'eco.imagens.v2';
   let cacheImagens = null;
 
   function chaveImagem(x) {
@@ -241,7 +241,7 @@
         const d = await r.json();
         if (d.type === 'disambiguation') continue;
         const fonte = d.thumbnail && d.thumbnail.source;
-        if (fonte) return fonte.replace(/\/\d+px-/, '/200px-');
+        if (fonte) return fonte;
       } catch {
         return null;
       }
@@ -285,7 +285,8 @@
       img.src = url;
       img.alt = '';
       img.loading = 'lazy';
-      img.onerror = () => img.remove();
+      const letra = caixa.textContent;
+      img.onerror = () => caixa.replaceChildren(letra);
       caixa.replaceChildren(img);
     }
   }
