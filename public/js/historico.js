@@ -327,6 +327,42 @@
     return String(url || '').replace(/\d+x\d+bb/, '1200x1200bb').replace('100x100', '1200x1200');
   }
 
+  // URLs guardadas no cache v5 podem ter vindo pequenas (ex.: só havia
+  // picture_medium/cover_medium do Deezer, 250px). Reescreve o tamanho
+  // embutido na URL para a versão grande da mesma fonte, sem precisar
+  // descartar o cache nem refazer a busca com match.
+  function ampliarUrlImagem(url) {
+    const u = String(url || '');
+    if (!u) return u;
+    if (/mzstatic\.com/.test(u)) return arteApple(u);
+    // Deezer: .../images/cover/<hash>/250x250-000000-80-0-0.jpg
+    if (/dzcdn\.net/.test(u)) return u.replace(/\/(\d+)x(\d+)-/, '/1000x1000-');
+    // Wikipedia/Wikimedia: .../thumb/.../320px-Nome.jpg
+    if (/wikimedia\.org/.test(u)) return u.replace(/\/(\d+)px-/, '/800px-');
+    return u;
+  }
+
+  const ampliarCandidatas = (valor) =>
+    Array.isArray(valor) ? valor.map(ampliarUrlImagem) : ampliarUrlImagem(valor);
+
+  // Variantes da mesma imagem para o navegador escolher pelo tamanho real
+  // de exibição x densidade da tela (srcset): lista de 52px num iPhone
+  // (3x) pega a de 320/500px, bem nítida e bem mais leve que a de 1200px;
+  // a folha do artista (128px) pega a intermediária/grande.
+  function srcsetImagem(url) {
+    const u = ampliarUrlImagem(url);
+    if (/mzstatic\.com/.test(u)) {
+      return [320, 640, 1200].map((t) => `${u.replace(/\d+x\d+bb/, t + 'x' + t + 'bb')} ${t}w`).join(', ');
+    }
+    if (/dzcdn\.net/.test(u)) {
+      return [250, 500, 1000].map((t) => `${u.replace(/\/(\d+)x(\d+)-/, '/' + t + 'x' + t + '-')} ${t}w`).join(', ');
+    }
+    if (/wikimedia\.org/.test(u)) {
+      return [400, 800].map((t) => `${u.replace(/\/(\d+)px-/, '/' + t + 'px-')} ${t}w`).join(', ');
+    }
+    return null;
+  }
+
   function buscarDeezerJsonp(caminho, consulta, limite) {
     return new Promise((resolve) => {
       const cb = 'ecoDeezer' + Math.random().toString(36).slice(2);
@@ -352,7 +388,7 @@
       // Só foto de quem tem exatamente esse nome — pegar o primeiro resultado
       // trocava a foto quando o artista certo não era o primeiro da busca.
       const exato = lista.find((a) => pontuarNome(nome, a.name) === 3);
-      if (exato) return exato.picture_xl || exato.picture_big || exato.picture_medium || null;
+      if (exato) return ampliarUrlImagem(exato.picture_xl || exato.picture_big || exato.picture_medium) || null;
     }
     return null;
   }
@@ -443,9 +479,9 @@
       for (const item of lista) {
         const total = pontuarCapa(x, ehAlbum, item.title, item.artist && item.artist.name);
         if (!total) continue;
-        const arte = ehAlbum
+        const arte = ampliarUrlImagem(ehAlbum
           ? item.cover_xl || item.cover_big || item.cover_medium
-          : item.album && (item.album.cover_xl || item.album.cover_big || item.album.cover_medium);
+          : item.album && (item.album.cover_xl || item.album.cover_big || item.album.cover_medium));
         adicionarCandidata(candidatas, total, arte);
       }
       if (candidatas.length && candidatas[0].total >= 13) break;
@@ -500,14 +536,20 @@
   }
 
   function aplicarImagem(chave, url) {
-    const fonte = Array.isArray(url) ? url[0] : url;
+    const fonte = ampliarUrlImagem(Array.isArray(url) ? url[0] : url);
     if (!fonte) return;
     for (const caixa of document.querySelectorAll('[data-imagem]')) {
       if (caixa.dataset.imagem !== chave || caixa.querySelector('img')) continue;
       const img = document.createElement('img');
+      const conjunto = srcsetImagem(fonte);
+      if (conjunto) {
+        img.srcset = conjunto;
+        img.sizes = caixa.classList.contains('detalhe-foto') ? '128px' : '52px';
+      }
       img.src = fonte;
       img.alt = '';
       img.loading = 'lazy';
+      img.decoding = 'async';
       const letra = caixa.textContent;
       img.onerror = () => caixa.replaceChildren(letra);
       caixa.replaceChildren(img);
@@ -521,6 +563,13 @@
     for (const x of topo) {
       const chave = chaveImagem(x, entidade);
       if (chave in cache) {
+        // Cache antigo pode guardar a versão pequena: amplia a URL e
+        // regrava, para a lista não servir imagem borrada para sempre.
+        const ampliado = cache[chave] && ampliarCandidatas(cache[chave]);
+        if (JSON.stringify(ampliado) !== JSON.stringify(cache[chave])) {
+          cache[chave] = ampliado;
+          mudou = true;
+        }
         aplicarImagem(chave, cache[chave]);
         continue;
       }
@@ -776,7 +825,7 @@
   async function buscarImagemCartao(item, tipo, forcar) {
     const cache = lerCacheImagens();
     const chave = chaveImagem(item, tipo);
-    if (!forcar && cache[chave]) return cache[chave];
+    if (!forcar && cache[chave]) return ampliarCandidatas(cache[chave]);
     const candidatas = tipo === 'artistas'
       ? [await buscarFotoArtista(item.nome)].filter(Boolean)
       : await buscarCapaCandidatas(item, tipo, Boolean(forcar));

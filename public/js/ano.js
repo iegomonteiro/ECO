@@ -47,9 +47,24 @@
     return (ordenadas.find((i) => i.width >= minimo) || ordenadas[ordenadas.length - 1]).url;
   }
 
-  function linha(pos, imagem, nome, sub, nomeParaCor, aoClicar) {
-    const capa = imagem
-      ? el('img', { class: 'capa', src: imagem, alt: '', loading: 'lazy', width: 52, height: 52 })
+  // Todas as resoluções que o Spotify oferece (64/300/640) em srcset: a
+  // lista de 52px num iPhone (3x) pega a de 300px, nítida sem baixar a
+  // de 640px para cada linha; telas maiores pegam a grande.
+  function atributosImagem(imagens, tamanhos) {
+    if (!imagens || !imagens.length) return null;
+    const ordenadas = [...imagens].filter((i) => i.url && i.width).sort((a, b) => a.width - b.width);
+    if (!ordenadas.length) return { src: imagens[0].url };
+    return {
+      src: ordenadas[ordenadas.length - 1].url,
+      srcset: ordenadas.map((i) => `${i.url} ${i.width}w`).join(', '),
+      sizes: tamanhos,
+    };
+  }
+
+  function linha(pos, imagens, nome, sub, nomeParaCor, aoClicar) {
+    const atributos = atributosImagem(imagens, '52px');
+    const capa = atributos
+      ? el('img', { class: 'capa', ...atributos, alt: '', loading: 'lazy', decoding: 'async', width: 52, height: 52 })
       : el('div', { class: 'capa', style: `background:${cor(nomeParaCor)}` }, nome.charAt(0).toUpperCase());
     return el('li', { class: 'item' + (aoClicar ? ' clicavel' : ''), onclick: aoClicar || null }, el('span', { class: 'pos' }, pos), capa, el('div', { class: 'item-texto' }, el('div', { class: 'nome' }, nome), el('div', { class: 'sub' }, sub)));
   }
@@ -62,24 +77,24 @@
       alvo.append(el('p', { class: 'lead' }, 'O Spotify ainda não tem dados suficientes deste período. Ouça mais um pouco e volte.'));
       return;
     }
-    const imagem = foto(topo.images, 600);
+    const atributos = atributosImagem(topo.images, '(max-width: 520px) 100vw, 420px');
     alvo.append(
       el('div', null, el('p', { class: 'quem' }, `${usuario ? usuario + ', seu' : 'Seu'} artista mais ouvido ${periodo.frase}:`), el('h1', null, topo.name)),
-      imagem ? el('div', { class: 'foto' }, el('img', { src: imagem, alt: '' })) : null
+      atributos ? el('div', { class: 'foto' }, el('img', { ...atributos, alt: '', decoding: 'async' })) : null
     );
   }
 
   function renderArtistas(artistas) {
     const lista = $('#artistas');
     lista.replaceChildren(
-      ...artistas.items.slice(0, 20).map((a, i) => linha(i + 1, foto(a.images, 100), a.name, (a.genres || []).slice(0, 2).join(', ') || 'Artista', a.name, () => detalheArtista(a, i + 1)))
+      ...artistas.items.slice(0, 20).map((a, i) => linha(i + 1, a.images, a.name, (a.genres || []).slice(0, 2).join(', ') || 'Artista', a.name, () => detalheArtista(a, i + 1)))
     );
   }
 
   function detalheArtista(a, pos) {
     const secao = document.getElementById('artista-detalhe');
     if (!secao) return;
-    const imagem = foto(a.images, 300);
+    const atributos = atributosImagem(a.images, '128px');
     const numero = (valor, rotulo) =>
       el('div', { class: 'artista-numero' }, el('strong', null, valor), el('span', null, rotulo));
     const numeros = [numero('nº ' + pos, periodo.frase)];
@@ -88,7 +103,7 @@
     secao.replaceChildren(
       el('button', { type: 'button', class: 'folha-fechar artista-fechar', 'aria-label': 'Fechar', onclick: () => { secao.hidden = true; } }, '×'),
       el('div', { class: 'artista-cabecalho' },
-        imagem ? el('div', { class: 'detalhe-foto' }, el('img', { src: imagem, alt: '' })) : el('div', { class: 'detalhe-foto', style: `background:${cor(a.name)}` }, a.name.charAt(0).toUpperCase()),
+        atributos ? el('div', { class: 'detalhe-foto' }, el('img', { ...atributos, alt: '', decoding: 'async' })) : el('div', { class: 'detalhe-foto', style: `background:${cor(a.name)}` }, a.name.charAt(0).toUpperCase()),
         el('h2', null, a.name),
         el('div', { class: 'artista-numeros' }, numeros)
       ),
@@ -105,7 +120,7 @@
   function renderFaixas(faixas) {
     const lista = $('#faixas');
     lista.replaceChildren(
-      ...faixas.items.slice(0, 20).map((t, i) => linha(i + 1, foto(t.album && t.album.images, 100), t.name, `${t.artists.map((a) => a.name).join(', ')} · ${t.album ? t.album.name : ''}`, t.name))
+      ...faixas.items.slice(0, 20).map((t, i) => linha(i + 1, t.album && t.album.images, t.name, `${t.artists.map((a) => a.name).join(', ')} · ${t.album ? t.album.name : ''}`, t.name))
     );
   }
 
@@ -130,12 +145,12 @@
       ...recentes.items.slice(0, 15).map((r) => {
         const t = r.track;
         const quando = new Date(r.played_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        const capa = foto(t.album && t.album.images, 100);
+        const atributos = atributosImagem(t.album && t.album.images, '52px');
         return el(
           'li',
           { class: 'item' },
           el('span', { class: 'pos' }, ''),
-          capa ? el('img', { class: 'capa', src: capa, alt: '', loading: 'lazy', width: 52, height: 52 }) : el('div', { class: 'capa', style: `background:${cor(t.name)}` }, t.name.charAt(0).toUpperCase()),
+          atributos ? el('img', { class: 'capa', ...atributos, alt: '', loading: 'lazy', decoding: 'async', width: 52, height: 52 }) : el('div', { class: 'capa', style: `background:${cor(t.name)}` }, t.name.charAt(0).toUpperCase()),
           el('div', { class: 'item-texto' }, el('div', { class: 'nome' }, t.name), el('div', { class: 'sub' }, `${t.artists.map((a) => a.name).join(', ')} · ${quando}`))
         );
       })
