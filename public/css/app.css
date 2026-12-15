@@ -311,3 +311,7 @@ html, body { overflow-x: hidden; }
   .folha-cartoes { padding: 16px 18px calc(24px + env(safe-area-inset-bottom)); }
   .cartoes-tela { width: min(76vw, 320px); }
 }
+
+/* compartilhar no Instagram: botao principal em largura total */
+.cartoes-acoes { grid-template-columns: 1fr; }
+.cartoes-btn-insta { display: flex; align-items: center; justify-content: center; gap: 10px; }

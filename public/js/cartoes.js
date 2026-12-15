@@ -702,8 +702,9 @@
         else Musica.parar();
       },
     }, 'Som ligado');
-    btnVideo = el('button', { type: 'button', class: 'btn', onclick: baixarVideo }, 'Baixar vídeo');
-    btnImagem = el('button', { type: 'button', class: 'btn sec', onclick: baixarImagem }, 'Baixar imagem');
+    btnVideo = el('button', { type: 'button', class: 'btn cartoes-btn-insta', onclick: compartilharVideo });
+    btnVideo.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg><span>Compartilhar no Instagram</span>';
+    btnImagem = el('button', { type: 'button', class: 'btn sec', onclick: compartilharImagem }, 'Compartilhar imagem');
 
     folha = el('section', {
       class: 'folha-cartoes',
@@ -722,7 +723,7 @@
       el('div', { class: 'cartoes-controles' }, btnRepetir, segClima, btnSom),
       el('div', { class: 'cartoes-acoes' }, btnVideo, btnImagem),
       statusEl,
-      el('p', { class: 'cartoes-nota' }, 'Vídeo vertical com musiquinha gerada no navegador, sem direitos autorais. A imagem é PNG 1080×1920.')
+      el('p', { class: 'cartoes-nota' }, 'Vídeo vertical com musiquinha gerada no navegador, sem direitos autorais. Toque em compartilhar e escolha o Instagram.')
     );
     document.body.append(fundo, folha);
     document.addEventListener('keydown', (e) => {
@@ -833,7 +834,22 @@
     setTimeout(() => URL.revokeObjectURL(url), 6000);
   }
 
-  async function baixarImagem() {
+  async function compartilharArquivo(blob, nome, rotulo) {
+    const arquivo = new File([blob], nome, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+      try {
+        await navigator.share({ files: [arquivo], title: 'Meu cartão do ECO' });
+        statusEl.textContent = rotulo + ' pronto. Escolha o Instagram na folha que abriu.';
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') { statusEl.textContent = ''; return; }
+      }
+    }
+    baixarBlob(blob, nome);
+    statusEl.textContent = 'Seu navegador não compartilha direto; baixei o arquivo pra você postar.';
+  }
+
+  async function compartilharImagem() {
     if (!atual || gravando) return;
     statusEl.textContent = 'Gerando a imagem…';
     await prepararImagensDoCartao(atual);
@@ -846,8 +862,7 @@
         statusEl.textContent = 'Não consegui gerar a imagem neste navegador.';
         return;
       }
-      baixarBlob(blob, `eco-cartao-${atual}.png`);
-      statusEl.textContent = 'Imagem baixada.';
+      compartilharArquivo(blob, `eco-cartao-${atual}.png`, 'Imagem');
     }, 'image/png');
   }
 
@@ -865,14 +880,14 @@
     }) || null;
   }
 
-  async function baixarVideo() {
+  async function compartilharVideo() {
     if (!atual || gravando) return;
     const mime = tipoVideoSuportado();
     const telaExport = document.createElement('canvas');
     telaExport.width = W;
     telaExport.height = H;
     if (!mime || typeof telaExport.captureStream !== 'function') {
-      statusEl.textContent = 'Este navegador não grava vídeo do cartão. Baixe a imagem, que sai igualzinha no quadro final.';
+      statusEl.textContent = 'Este navegador não grava vídeo do cartão. Compartilhe a imagem, que sai igualzinha no quadro final.';
       return;
     }
     await prepararImagensDoCartao(atual);
@@ -896,7 +911,7 @@
     } catch {
       gravando = false;
       atualizarControles();
-      statusEl.textContent = 'Este navegador não grava vídeo do cartão. Baixe a imagem, que sai igualzinha no quadro final.';
+      statusEl.textContent = 'Este navegador não grava vídeo do cartão. Compartilhe a imagem, que sai igualzinha no quadro final.';
       return;
     }
     const pedacos = [];
@@ -924,11 +939,10 @@
     const extensao = mime.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(pedacos, { type: mime.split(';')[0] });
     if (!blob.size) {
-      statusEl.textContent = 'A gravação saiu vazia neste navegador. Baixe a imagem, que sai igualzinha no quadro final.';
+      statusEl.textContent = 'A gravação saiu vazia neste navegador. Compartilhe a imagem, que sai igualzinha no quadro final.';
       return;
     }
-    baixarBlob(blob, `eco-cartao-${atual}.${extensao}`);
-    statusEl.textContent = 'Vídeo baixado. Pronto para os stories.';
+    await compartilharArquivo(blob, `eco-cartao-${atual}.${extensao}`, 'Vídeo');
   }
 
   window.EcoCartoes = { abrir, fechar };
