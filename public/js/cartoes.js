@@ -200,6 +200,39 @@
     g.restore();
   }
 
+  // Logo Equaliza: E de equalizador + CO. (base = linha de base das maiusculas)
+  function desenharLogo(g, x, base) {
+    const alt = 34; // altura das maiusculas
+    const esc = alt / 64;
+    const y = base - alt;
+    const barra = (bx, by, bw, bh, cor) => {
+      g.fillStyle = cor;
+      caminhoRedondo(g, x + bx * esc, y + by * esc, bw * esc, bh * esc, (bh / 2) * esc);
+      g.fill();
+    };
+    const ponto = (cx, cy, r, cor) => {
+      g.fillStyle = cor;
+      g.beginPath();
+      g.arc(x + cx * esc, y + cy * esc, r * esc, 0, Math.PI * 2);
+      g.fill();
+    };
+    barra(0, 0, 11, 64, '#ffffff');
+    barra(17, 1, 20, 11, '#ffffff');
+    barra(41, 1, 12, 11, '#6f7a72');
+    ponto(58, 6.5, 4, MENTA);
+    barra(17, 26.5, 17, 11, '#ffffff');
+    ponto(41, 32, 4.5, MENTA);
+    barra(17, 52, 20, 11, '#ffffff');
+    barra(41, 52, 12, 11, '#6f7a72');
+    ponto(58, 57.5, 4, MENTA);
+    g.font = fonte(800, 46);
+    g.fillStyle = '#ffffff';
+    const tx = x + 62 * esc + 8;
+    g.fillText('CO', tx, base);
+    g.fillStyle = MENTA;
+    g.fillText('.', tx + g.measureText('CO').width + 2, base);
+  }
+
   function fundoEChrome(g, t, kicker) {
     const grad = g.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#10251a');
@@ -216,11 +249,7 @@
     const s = surge(t, 0, 0.6);
     g.save();
     g.globalAlpha = s.a;
-    g.fillStyle = TINTA;
-    g.font = fonte(800, 46);
-    if ('letterSpacing' in g) g.letterSpacing = '16px';
-    g.fillText('ECO', MARGEM, 152 + s.dy);
-    if ('letterSpacing' in g) g.letterSpacing = '0px';
+    desenharLogo(g, MARGEM, 152 + s.dy);
     g.fillStyle = APAGADO;
     g.font = fonte(500, 30);
     g.textAlign = 'right';
