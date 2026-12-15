@@ -1,8 +1,11 @@
 /* Meus cartões — coleção de cartões verticais animados (9:16).
    A prévia é leve; a exportação redesenha o mesmo cartão em 2160x3840 (4K),
    com queda elegante para 1080x1920 quando o aparelho não aguenta.
-   Com música própria, animação e vídeo duram o tempo real do arquivo
-   (buffer.duration); sem ela, a musiquinha sintetizada usa a duração-base. */
+   Com música própria, o vídeo dura o tempo real do arquivo
+   (buffer.duration), mas a animação monta o cartão em velocidade normal,
+   nos primeiros segundos; depois a música segue ao fundo com o quadro
+   final e movimento ambiente discreto. Sem música própria, a musiquinha
+   sintetizada usa a duração-base. */
 (function () {
   'use strict';
   const { el, num, cor } = window.F;
@@ -147,19 +150,15 @@
   // ---------------- desenho ----------------
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const ease = (v) => 1 - Math.pow(1 - clamp01(v), 3);
-  // A linha do tempo foi desenhada para 6,5s. Com a música do Iego (59s),
-  // os inícios são espaçados proporcionalmente e cada entrada ganha um
-  // respiro cinematográfico, sem virar câmera lenta; o quadro final segura
-  // até o fim da música, com zoom e brilho se movendo devagar.
-  const fatorTempo = () => Math.max(0.35, duracaoAtual / DUR_BASE);
-  const inicioEm = (ini) => ini * fatorTempo();
-  function progresso(t, ini, dur, longo) {
-    const base = dur || 0.7;
-    const duracao = longo
-      ? base * Math.max(1, fatorTempo() * 0.62)
-      : base * Math.min(2.4, Math.sqrt(Math.max(1, fatorTempo())));
-    return ease((t - inicioEm(ini)) / duracao);
+  // A animação monta o cartão em velocidade normal, nos primeiros
+  // segundos, independente da duração da música. Depois disso o quadro
+  // final segura com movimento ambiente (zoom respirando e brilho ao
+  // fundo) enquanto a música continua tocando pelo tempo dela.
+  const inicioEm = (ini) => ini;
+  function progresso(t, ini, dur) {
+    return ease((t - ini) / (dur || 0.7));
   }
+  const zoomAmbiente = (t) => 1.15 - 0.11 * ease(t / 8) + 0.008 * Math.sin(t * 0.45);
   // Entrada suave: devolve opacidade e deslocamento vertical.
   function surge(t, ini, dur) {
     const e = progresso(t, ini, dur || 0.7);
@@ -381,7 +380,7 @@
     }
 
     const sFoto = surge(t, 0.9, 0.9);
-    const zoom = 1.16 - 0.16 * ease(t / Math.max(1, duracaoAtual));
+    const zoom = zoomAmbiente(t);
     foto(g, img, top1.nome, MARGEM, fotoY + sFoto.dy, largura, fotoH, 36, { alpha: sFoto.a, zoom });
 
     let y = fotoY + fotoH + 102;
@@ -476,7 +475,7 @@
 
     if (heroi) {
       const s = surge(t, 2.5, 0.9);
-      const zoom = 1.16 - 0.16 * ease(t / Math.max(1, duracaoAtual));
+      const zoom = zoomAmbiente(t);
       foto(g, imagemDe(tipo, heroi), heroi.nome, (W - 372) / 2, 452 + s.dy, 372, 372, 36, { alpha: s.a, zoom });
       const sNome = surge(t, 2.9, 0.7);
       g.save();
@@ -547,7 +546,7 @@
     const y0 = 620;
     const passo = 140;
     const yFim = y0 + Math.max(0, fases.length - 1) * passo;
-    const progressoLinha = ease((t - inicioEm(0.5)) / Math.max(1, duracaoAtual * 0.62));
+    const progressoLinha = ease((t - inicioEm(0.5)) / 3.6);
     g.save();
     g.strokeStyle = 'rgba(125,255,196,.35)';
     g.lineWidth = 4;
@@ -1002,10 +1001,16 @@
       }
     } else Musica.parar();
     inicioAnim = performance.now();
+    let ultimoDesenho = 0;
     const passo = (agora) => {
       if (pedido !== pedidoAnimacao) return;
       const t = (agora - inicioAnim) / 1000;
-      desenharPrevia(Math.min(t, duracaoAtual));
+      // Cartão montado (depois da duração-base), só o movimento ambiente
+      // continua: redesenhar ~15x/s basta e poupa o aparelho.
+      if (t <= DUR_BASE || agora - ultimoDesenho >= 66 || t >= duracaoAtual) {
+        ultimoDesenho = agora;
+        desenharPrevia(Math.min(t, duracaoAtual));
+      }
       if (t < duracaoAtual) raf = requestAnimationFrame(passo);
       else raf = 0;
     };
@@ -1274,7 +1279,8 @@
         if (agora - ultimoStatus >= 200 || t >= duracaoAtual) {
           ultimoStatus = agora;
           const pct = Math.min(100, Math.round((t / duracaoAtual) * 100));
-          statusEl.textContent = `Gerando vídeo em ${rotuloQualidade}… ${pct}% · ${Math.min(Math.round(t), Math.round(duracaoAtual))}s de ${Math.round(duracaoAtual)}s`;
+          const fase = t > DUR_BASE && duracaoAtual > DUR_BASE ? 'Cartão pronto · finalizando com a música' : `Gerando vídeo em ${rotuloQualidade}`;
+          statusEl.textContent = `${fase}… ${pct}% · ${Math.min(Math.round(t), Math.round(duracaoAtual))}s de ${Math.round(duracaoAtual)}s`;
         }
         if (erroGravacao) return resolve('erro');
         // Se o 4K estiver engasgando de verdade, aborta cedo e refaz em
