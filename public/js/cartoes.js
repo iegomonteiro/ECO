@@ -31,6 +31,11 @@
   // artistas: 'audio/artistas.mp3', musicas: 'audio/musicas.mp3', etc.
   const MUSICAS_PROPRIAS = {
     resumo: 'audio/resumo.mp3', // "The Quiet Inventory", produzida pelo Iego
+    artistas: 'audio/resumo.mp3',
+    musicas: 'audio/resumo.mp3',
+    albuns: 'audio/resumo.mp3',
+    esquecidas: 'audio/resumo.mp3',
+    fases: 'audio/resumo.mp3',
   };
 
   const DEFINICOES = [
