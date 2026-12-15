@@ -268,7 +268,7 @@
     ponto(58, 57.5, 4, MENTA);
     g.font = fonte(800, 46);
     g.fillStyle = '#ffffff';
-    const tx = x + 62 * esc + 8;
+    const tx = x + 62 * esc - 3;
     g.fillText('CO', tx, base);
     g.fillStyle = MENTA;
     g.fillText('.', tx + g.measureText('CO').width + 2, base);

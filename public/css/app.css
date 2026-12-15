@@ -317,7 +317,7 @@ html, body { overflow-x: hidden; }
 .cartoes-btn-insta { display: flex; align-items: center; justify-content: center; gap: 10px; }
 
 /* logo Equaliza: E de equalizador + CO. */
-.logo-eco { display: inline-flex; align-items: center; gap: .16em; }
+.logo-eco { display: inline-flex; align-items: center; gap: .015em; }
 .logo-simbolo { height: .74em; width: auto; display: block; }
-.logo-co { font-weight: 800; letter-spacing: -.01em; color: #fff; }
+.logo-co { font-weight: 800; letter-spacing: -.045em; color: #fff; }
 .logo-ponto { color: var(--menta); }
