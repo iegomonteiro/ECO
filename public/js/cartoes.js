@@ -21,6 +21,7 @@
   let climaEscolhido = null; // null = clima padrão de cada cartão
   let somLigado = true;
   let gravando = false;
+  let pendente = null; // arquivo pronto aguardando o toque que abre a folha do sistema
   let raf = 0;
   let inicioAnim = 0;
   const imagens = new Map(); // chave -> { img: HTMLImageElement|null, pronto: bool }
@@ -687,7 +688,7 @@
           type: 'button',
           'data-clima': clima,
           'aria-pressed': 'false',
-          onclick: () => { climaEscolhido = clima; atualizarControles(); tocar(true); },
+          onclick: () => { climaEscolhido = clima; limparPendente(); atualizarControles(); tocar(true); },
         }, clima === 'calmo' ? 'Calmo' : 'Animado')
       )
     );
@@ -697,6 +698,7 @@
       'aria-pressed': 'true',
       onclick: () => {
         somLigado = !somLigado;
+        limparPendente();
         atualizarControles();
         if (somLigado) tocar(true);
         else Musica.parar();
@@ -780,6 +782,7 @@
 
   function selecionar(id) {
     atual = id;
+    limparPendente();
     statusEl.textContent = '';
     atualizarControles();
     tocar(false);
@@ -834,23 +837,49 @@
     setTimeout(() => URL.revokeObjectURL(url), 6000);
   }
 
+  function ehCelular() {
+    if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') return navigator.userAgentData.mobile;
+    return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+  }
+
+  function limparPendente() {
+    pendente = null;
+    if (btnVideo) btnVideo.querySelector('span').textContent = 'Compartilhar no Instagram';
+    if (btnImagem) btnImagem.textContent = 'Compartilhar imagem';
+  }
+
   async function compartilharArquivo(blob, nome, rotulo) {
-    const arquivo = new File([blob], nome, { type: blob.type });
+    const tipo = blob.type || (nome.endsWith('.mp4') ? 'video/mp4' : nome.endsWith('.png') ? 'image/png' : 'video/webm');
+    const arquivo = new File([blob], nome, { type: tipo });
     if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
       try {
-        await navigator.share({ files: [arquivo], title: 'Meu cartão do ECO' });
-        statusEl.textContent = rotulo + ' pronto. Escolha o Instagram na folha que abriu.';
+        await navigator.share({ files: [arquivo] });
+        limparPendente();
+        statusEl.textContent = rotulo + ' pronto. Escolha o Instagram na folha que abriu e ele vai pro story.';
         return;
       } catch (e) {
         if (e && e.name === 'AbortError') { statusEl.textContent = ''; return; }
+        // O iPhone só abre a folha logo após um toque; como a gravação demora,
+        // guardamos o arquivo pronto e o próximo toque abre a folha na hora.
+        pendente = { blob, nome, rotulo };
+        if (rotulo === 'Vídeo') btnVideo.querySelector('span').textContent = 'Abrir no Instagram';
+        else btnImagem.textContent = 'Abrir imagem no Instagram';
+        statusEl.textContent = rotulo + ' pronto. Toque em abrir e escolha o Instagram: ele vai direto pro story.';
+        return;
       }
     }
     baixarBlob(blob, nome);
-    statusEl.textContent = 'Seu navegador não compartilha direto; baixei o arquivo pra você postar.';
+    if (ehCelular()) {
+      statusEl.textContent = 'Arquivo salvo. Abrindo o Instagram: escolha o ' + rotulo.toLowerCase() + ' salvo na galeria para o story.';
+      setTimeout(() => { window.location.href = 'instagram://story-camera'; }, 700);
+    } else {
+      statusEl.textContent = 'Arquivo salvo no computador. Envie para o celular e poste no story do Instagram.';
+    }
   }
 
   async function compartilharImagem() {
     if (!atual || gravando) return;
+    if (pendente && pendente.rotulo === 'Imagem') return compartilharArquivo(pendente.blob, pendente.nome, pendente.rotulo);
     statusEl.textContent = 'Gerando a imagem…';
     await prepararImagensDoCartao(atual);
     const telaExport = document.createElement('canvas');
@@ -882,6 +911,7 @@
 
   async function compartilharVideo() {
     if (!atual || gravando) return;
+    if (pendente && pendente.rotulo === 'Vídeo') return compartilharArquivo(pendente.blob, pendente.nome, pendente.rotulo);
     const mime = tipoVideoSuportado();
     const telaExport = document.createElement('canvas');
     telaExport.width = W;
