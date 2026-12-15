@@ -221,7 +221,7 @@
         nome: t.album.name,
         artista: t.artists.map((a) => a.name).join(', '),
         sub: t.artists.map((a) => a.name).join(', '),
-        imagem: foto(t.album.images, 300),
+        imagem: foto(t.album.images, 640),
       });
       if (topAlbuns.length >= 5) break;
     }
@@ -233,13 +233,13 @@
       topArtistas: artistas.items.slice(0, 5).map((a) => ({
         nome: a.name,
         sub: (a.genres || []).slice(0, 2).join(', ') || periodo.frase,
-        imagem: foto(a.images, 300),
+        imagem: foto(a.images, 640),
       })),
       topMusicas: faixas.items.slice(0, 5).map((t) => ({
         nome: t.name,
         artista: t.artists.map((a) => a.name).join(', '),
         sub: `${t.artists.map((a) => a.name).join(', ')} · ${t.album ? t.album.name : ''}`,
-        imagem: foto(t.album && t.album.images, 300),
+        imagem: foto(t.album && t.album.images, 640),
       })),
       topAlbuns,
       esquecidas: [],

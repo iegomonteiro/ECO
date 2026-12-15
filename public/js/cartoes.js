@@ -1,13 +1,18 @@
-/* Meus cartões — coleção de cartões verticais animados (9:16) com musiquinha
-   sintetizada no navegador via WebAudio, sem arquivos e sem direitos autorais.
-   A prévia e a exportação usam o mesmo desenho em canvas 1080x1920: a imagem
-   parada é o quadro final da animação; o vídeo grava a animação com a música. */
+/* Meus cartões — coleção de cartões verticais animados (9:16).
+   A prévia é leve; a exportação redesenha o mesmo cartão em 2160x3840 (4K),
+   com queda elegante para 1080x1920 quando o aparelho não aguenta.
+   Com música própria, animação e vídeo duram o tempo real do arquivo
+   (buffer.duration); sem ela, a musiquinha sintetizada usa a duração-base. */
 (function () {
   'use strict';
   const { el, num, cor } = window.F;
   const W = 1080;
   const H = 1920;
-  const DUR = 6.5; // segundos de animação
+  const DUR_BASE = 6.5; // segundos quando não há música própria
+  const EXPORT_W = 2160; // 4K vertical
+  const EXPORT_H = 3840;
+  const FALLBACK_W = 1080;
+  const FALLBACK_H = 1920;
   const MARGEM = 88;
   const TINTA = '#d7d5df';
   const APAGADO = '#9fa6a1';
@@ -24,6 +29,8 @@
   let pendente = null; // arquivo pronto aguardando o toque que abre a folha do sistema
   let raf = 0;
   let inicioAnim = 0;
+  let duracaoAtual = DUR_BASE; // acompanha a música própria embutida
+  let pedidoAnimacao = 0; // evita corridas ao trocar de cartão/carregar a música
   const imagens = new Map(); // chave -> { img: HTMLImageElement|null, pronto: bool }
 
   // Músicas produzidas pelo Iego, uma por cartão. Para plugar as próximas,
@@ -79,27 +86,48 @@
     return tipo + '|' + (item.artista || '') + '|' + item.nome;
   }
 
+  function carregarImagemUrl(url) {
+    return new Promise((resolve) => {
+      const i = new Image();
+      i.crossOrigin = 'anonymous'; // sem CORS a imagem mancharia o canvas e travaria a exportação
+      i.decoding = 'async';
+      i.onload = () => resolve(i);
+      i.onerror = () => resolve(null);
+      i.src = url;
+    });
+  }
+
   function prepararImagem(tipo, item) {
     const chave = chaveItem(tipo, item);
     if (imagens.has(chave)) return imagens.get(chave).promessa;
     const registro = { img: null, pronto: false, promessa: null };
     imagens.set(chave, registro);
     registro.promessa = (async () => {
-      let url = item.imagem || null;
-      if (!url && dados.buscarImagem) {
-        try { url = await dados.buscarImagem(item, tipo); } catch { url = null; }
+      const tentadas = new Set();
+      const tentar = async (candidatas) => {
+        const lista = Array.isArray(candidatas) ? candidatas : [candidatas];
+        for (const url of lista) {
+          if (!url || tentadas.has(url)) continue;
+          tentadas.add(url);
+          const img = await carregarImagemUrl(url);
+          if (img) return img;
+        }
+        return null;
+      };
+
+      // Primeiro a imagem já conhecida; se ela falhar (ex.: CORS), pede as
+      // candidatas alternativas da busca ampliada em vez de cair na letra.
+      let img = await tentar(item.imagem || null);
+      if (!img && dados.buscarImagem) {
+        try { img = await tentar(await dados.buscarImagem(item, tipo)); } catch { img = null; }
       }
-      if (!url) { registro.pronto = true; return null; }
-      const img = await new Promise((resolve) => {
-        const i = new Image();
-        i.crossOrigin = 'anonymous'; // sem CORS a imagem mancharia o canvas e travaria a exportação
-        i.onload = () => resolve(i);
-        i.onerror = () => resolve(null);
-        i.src = url;
-      });
+      if (!img && dados.buscarImagem) {
+        try { img = await tentar(await dados.buscarImagem(item, tipo, true)); } catch { img = null; }
+      }
       registro.img = img;
       registro.pronto = true;
-      if (img && !raf && !gravando) desenharPrevia(DUR); // chegou depois da animação: atualiza o quadro final
+      if (!img) imagens.delete(chave); // não eterniza a letra: próxima abertura tenta de novo
+      if (img && !raf && !gravando) desenharPrevia(duracaoAtual);
       return img;
     })();
     return registro.promessa;
@@ -119,9 +147,22 @@
   // ---------------- desenho ----------------
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const ease = (v) => 1 - Math.pow(1 - clamp01(v), 3);
+  // A linha do tempo foi desenhada para 6,5s. Com a música do Iego (59s),
+  // os inícios são espaçados proporcionalmente e cada entrada ganha um
+  // respiro cinematográfico, sem virar câmera lenta; o quadro final segura
+  // até o fim da música, com zoom e brilho se movendo devagar.
+  const fatorTempo = () => Math.max(0.35, duracaoAtual / DUR_BASE);
+  const inicioEm = (ini) => ini * fatorTempo();
+  function progresso(t, ini, dur, longo) {
+    const base = dur || 0.7;
+    const duracao = longo
+      ? base * Math.max(1, fatorTempo() * 0.62)
+      : base * Math.min(2.4, Math.sqrt(Math.max(1, fatorTempo())));
+    return ease((t - inicioEm(ini)) / duracao);
+  }
   // Entrada suave: devolve opacidade e deslocamento vertical.
   function surge(t, ini, dur) {
-    const e = ease((t - ini) / (dur || 0.7));
+    const e = progresso(t, ini, dur || 0.7);
     return { a: e, dy: (1 - e) * 36 };
   }
   function fonte(peso, tamanho) {
@@ -240,8 +281,10 @@
     grad.addColorStop(1, '#080a09');
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
-    const brilho = g.createRadialGradient(W / 2, -120, 60, W / 2, -120, 780);
-    brilho.addColorStop(0, 'rgba(125,255,196,.14)');
+    const deriva = Math.sin(t * 0.11) * 130;
+    const pulso = 0.12 + Math.sin(t * 0.23) * 0.025;
+    const brilho = g.createRadialGradient(W / 2 + deriva, -120, 60, W / 2 + deriva, -120, 820);
+    brilho.addColorStop(0, `rgba(125,255,196,${pulso.toFixed(3)})`);
     brilho.addColorStop(1, 'rgba(125,255,196,0)');
     g.fillStyle = brilho;
     g.fillRect(0, 0, W, 760);
@@ -288,6 +331,12 @@
     g.fillText(nome, W - MARGEM, 1828);
     g.textAlign = 'left';
     g.restore();
+    // Linha discreta do tempo da música: mostra que o cartão está vivo
+    // durante toda a duração, sem poluir o quadro final.
+    g.save();
+    g.fillStyle = 'rgba(125,255,196,.55)';
+    g.fillRect(0, H - 8, W * clamp01(t / Math.max(1, duracaoAtual)), 8);
+    g.restore();
   }
 
   function titulo(g, t, texto, y) {
@@ -310,7 +359,7 @@
 
     if (dados.totalHoras != null) {
       const sNum = surge(t, 0.35, 0.7);
-      const contagem = Math.round(dados.totalHoras * ease((t - 0.35) / 2));
+      const contagem = Math.round(dados.totalHoras * progresso(t, 0.35, 2, true));
       g.save();
       g.globalAlpha = sNum.a;
       g.fillStyle = TINTA;
@@ -332,7 +381,7 @@
     }
 
     const sFoto = surge(t, 0.9, 0.9);
-    const zoom = 1.14 - 0.14 * ease((t - 0.9) / 3.2);
+    const zoom = 1.16 - 0.16 * ease(t / Math.max(1, duracaoAtual));
     foto(g, img, top1.nome, MARGEM, fotoY + sFoto.dy, largura, fotoH, 36, { alpha: sFoto.a, zoom });
 
     let y = fotoY + fotoH + 102;
@@ -376,7 +425,7 @@
         caminhoRedondo(g, barraX, gy - 26 + s.dy, barraW, 16, 8);
         g.fill();
         g.fillStyle = MENTA;
-        const cheia = barraW * (genero.peso / max) * ease((t - 2.4 - i * 0.25) / 1.1);
+        const cheia = barraW * (genero.peso / max) * progresso(t, 2.4 + i * 0.25, 1.1, true);
         if (cheia > 4) {
           caminhoRedondo(g, barraX, gy - 26 + s.dy, cheia, 16, 8);
           g.fill();
@@ -427,7 +476,7 @@
 
     if (heroi) {
       const s = surge(t, 2.5, 0.9);
-      const zoom = 1.14 - 0.14 * ease((t - 2.5) / 3);
+      const zoom = 1.16 - 0.16 * ease(t / Math.max(1, duracaoAtual));
       foto(g, imagemDe(tipo, heroi), heroi.nome, (W - 372) / 2, 452 + s.dy, 372, 372, 36, { alpha: s.a, zoom });
       const sNome = surge(t, 2.9, 0.7);
       g.save();
@@ -462,7 +511,7 @@
     itensDe('esquecidas').slice(0, 5).forEach((item, i) => {
       const ini = 0.55 + i * 0.45;
       const s = surge(t, ini, 0.65);
-      const desbote = ease((t - ini - 0.7) / 1.8);
+      const desbote = progresso(t, ini + 0.7, 1.8, true);
       const y = 540 + i * 222;
       foto(g, imagemDe('faixas', item), item.nome, MARGEM, y + s.dy, 164, 164, 24, {
         alpha: s.a * (1 - desbote * 0.25),
@@ -498,14 +547,14 @@
     const y0 = 620;
     const passo = 140;
     const yFim = y0 + Math.max(0, fases.length - 1) * passo;
-    const progresso = ease((t - 0.5) / Math.max(1, fases.length * 0.45));
+    const progressoLinha = ease((t - inicioEm(0.5)) / Math.max(1, duracaoAtual * 0.62));
     g.save();
     g.strokeStyle = 'rgba(125,255,196,.35)';
     g.lineWidth = 4;
     g.lineCap = 'round';
     g.beginPath();
     g.moveTo(172, y0);
-    g.lineTo(172, y0 + (yFim - y0) * progresso);
+    g.lineTo(172, y0 + (yFim - y0) * progressoLinha);
     g.stroke();
     g.restore();
 
@@ -734,6 +783,17 @@
       return buffers.get(url);
     }
 
+    // Duração real da música própria: é ela que manda no vídeo.
+    async function duracaoArquivo(url) {
+      if (!garantirCtx()) return null;
+      try {
+        const buffer = await carregarBuffer(url);
+        return buffer && Number.isFinite(buffer.duration) && buffer.duration > 0 ? buffer.duration : null;
+      } catch {
+        return null;
+      }
+    }
+
     // Pré-carrega sem tocar, para a prévia começar junto com a animação.
     function prepararArquivo(url) {
       if (!garantirCtx()) return;
@@ -776,6 +836,7 @@
     return {
       iniciar,
       iniciarArquivo,
+      duracaoArquivo,
       prepararArquivo,
       parar,
       criarDestinoStream() {
@@ -838,7 +899,7 @@
         else Musica.parar();
       },
     }, 'Som ligado');
-    btnVideo = el('button', { type: 'button', class: 'btn cartoes-btn-insta', onclick: compartilharVideo });
+    btnVideo = el('button', { type: 'button', class: 'btn cartoes-btn-insta', onclick: () => compartilharVideo() });
     btnVideo.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg><span>Compartilhar no Instagram</span>';
     btnImagem = el('button', { type: 'button', class: 'btn sec', onclick: compartilharImagem }, 'Compartilhar imagem');
 
@@ -879,13 +940,17 @@
     const propria = musicaPropria(atual);
     if (segClima) segClima.style.display = propria ? 'none' : '';
     if (notaEl) {
+      const segundos = Math.round(duracaoAtual);
       notaEl.textContent = propria
-        ? 'Vídeo vertical com a música produzida pelo Iego para este cartão. Toque em compartilhar e escolha o Instagram.'
-        : 'Vídeo vertical com musiquinha gerada no navegador, sem direitos autorais. Toque em compartilhar e escolha o Instagram.';
+        ? `Vídeo 4K com a música produzida pelo Iego, na duração dela (${segundos}s). Toque em compartilhar e escolha o Instagram.`
+        : 'Vídeo 4K com musiquinha gerada no navegador, sem direitos autorais. Toque em compartilhar e escolha o Instagram.';
     }
     btnVideo.disabled = gravando;
     btnImagem.disabled = gravando;
     btnRepetir.disabled = gravando;
+    btnSom.disabled = gravando;
+    for (const b of chipsCaixa.querySelectorAll('[data-cartao]')) b.disabled = gravando;
+    for (const b of segClima.querySelectorAll('[data-clima]')) b.disabled = gravando;
   }
 
   function desenharPrevia(t) {
@@ -901,30 +966,47 @@
     raf = 0;
   }
 
-  function tocar(manual) {
+  async function definirDuracaoDoCartao(id) {
+    const propria = musicaPropria(id);
+    if (!propria) {
+      duracaoAtual = DUR_BASE;
+      return duracaoAtual;
+    }
+    const duracao = await Musica.duracaoArquivo(propria);
+    if (atual === id) duracaoAtual = duracao || DUR_BASE;
+    return duracaoAtual;
+  }
+
+  async function tocar(manual) {
     if (!atual || gravando) return;
+    const pedido = ++pedidoAnimacao;
+    const cartao = atual;
     pararAnimacao();
-    prepararImagensDoCartao(atual);
+    prepararImagensDoCartao(cartao);
+    await definirDuracaoDoCartao(cartao);
+    if (pedido !== pedidoAnimacao || atual !== cartao || gravando) return;
+    atualizarControles();
     if (REDUZIDO && !manual) {
-      desenharPrevia(DUR);
+      Musica.parar();
+      desenharPrevia(duracaoAtual);
       return;
     }
     if (somLigado) {
-      const propria = musicaPropria(atual);
+      const propria = musicaPropria(cartao);
       if (propria) {
-        const cartao = atual;
-        Musica.iniciarArquivo(propria).then((ok) => {
-          if (!ok && somLigado && atual === cartao && !gravando) Musica.iniciar(climaAtual());
-        });
+        const ok = await Musica.iniciarArquivo(propria);
+        if (pedido !== pedidoAnimacao || atual !== cartao || gravando) return;
+        if (!ok && somLigado) Musica.iniciar(climaAtual());
       } else {
         Musica.iniciar(climaAtual());
       }
     } else Musica.parar();
     inicioAnim = performance.now();
     const passo = (agora) => {
+      if (pedido !== pedidoAnimacao) return;
       const t = (agora - inicioAnim) / 1000;
-      desenharPrevia(Math.min(t, DUR));
-      if (t < DUR) raf = requestAnimationFrame(passo);
+      desenharPrevia(Math.min(t, duracaoAtual));
+      if (t < duracaoAtual) raf = requestAnimationFrame(passo);
       else raf = 0;
     };
     raf = requestAnimationFrame(passo);
@@ -932,6 +1014,7 @@
 
   function selecionar(id) {
     atual = id;
+    Musica.parar();
     const propria = musicaPropria(id);
     if (propria) Musica.prepararArquivo(propria);
     limparPendente();
@@ -962,7 +1045,7 @@
     folha.hidden = false;
     document.body.style.overflow = 'hidden';
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => { if (!raf && !gravando) desenharPrevia(DUR); });
+      document.fonts.ready.then(() => { if (!raf && !gravando) desenharPrevia(duracaoAtual); });
     }
     if (disponiveis.length) selecionar(disponiveis[0].id);
     else statusEl.textContent = 'Ainda não há dados suficientes para montar os cartões.';
@@ -970,6 +1053,7 @@
 
   function fechar() {
     if (gravando) return;
+    pedidoAnimacao += 1;
     pararAnimacao();
     Musica.parar();
     if (fundo) fundo.hidden = true;
@@ -1000,14 +1084,14 @@
     if (btnImagem) btnImagem.textContent = 'Compartilhar imagem';
   }
 
-  async function compartilharArquivo(blob, nome, rotulo) {
+  async function compartilharArquivo(blob, nome, rotulo, aviso) {
     const tipo = blob.type || (nome.endsWith('.mp4') ? 'video/mp4' : nome.endsWith('.png') ? 'image/png' : 'video/webm');
     const arquivo = new File([blob], nome, { type: tipo });
     if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
       try {
         await navigator.share({ files: [arquivo] });
         limparPendente();
-        statusEl.textContent = rotulo + ' pronto. Escolha o Instagram na folha que abriu e ele vai pro story.';
+        statusEl.textContent = (aviso ? aviso + ' ' : '') + rotulo + ' pronto. Escolha o Instagram na folha que abriu e ele vai pro story.';
         return;
       } catch (e) {
         if (e && e.name === 'AbortError') { statusEl.textContent = ''; return; }
@@ -1016,120 +1100,214 @@
         pendente = { blob, nome, rotulo };
         if (rotulo === 'Vídeo') btnVideo.querySelector('span').textContent = 'Abrir no Instagram';
         else btnImagem.textContent = 'Abrir imagem no Instagram';
-        statusEl.textContent = rotulo + ' pronto. Toque em abrir e escolha o Instagram: ele vai direto pro story.';
+        statusEl.textContent = (aviso ? aviso + ' ' : '') + rotulo + ' pronto. Toque em abrir e escolha o Instagram: ele vai direto pro story.';
         return;
       }
     }
     baixarBlob(blob, nome);
     if (ehCelular()) {
-      statusEl.textContent = 'Arquivo salvo. Abrindo o Instagram: escolha o ' + rotulo.toLowerCase() + ' salvo na galeria para o story.';
+      statusEl.textContent = (aviso ? aviso + ' ' : '') + 'Arquivo salvo. Abrindo o Instagram: escolha o ' + rotulo.toLowerCase() + ' salvo na galeria para o story.';
       setTimeout(() => { window.location.href = 'instagram://story-camera'; }, 700);
     } else {
-      statusEl.textContent = 'Arquivo salvo no computador. Envie para o celular e poste no story do Instagram.';
+      statusEl.textContent = (aviso ? aviso + ' ' : '') + 'Arquivo salvo no computador. Envie para o celular e poste no story do Instagram.';
     }
+  }
+
+  function criarCanvasExportacao(escala) {
+    const telaExport = document.createElement('canvas');
+    telaExport.width = W * escala;
+    telaExport.height = H * escala;
+    const g = telaExport.getContext('2d');
+    if (!g || telaExport.width !== W * escala || telaExport.height !== H * escala) return null;
+    g.setTransform(escala, 0, 0, escala, 0, 0);
+    g.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+    return { telaExport, g, escala };
+  }
+
+  function gerarPng(escala) {
+    return new Promise((resolve) => {
+      try {
+        const exportacao = criarCanvasExportacao(escala);
+        if (!exportacao) return resolve(null);
+        desenhar(exportacao.g, atual, duracaoAtual);
+        exportacao.telaExport.toBlob((blob) => resolve(blob && blob.size ? blob : null), 'image/png');
+      } catch {
+        resolve(null);
+      }
+    });
   }
 
   async function compartilharImagem() {
     if (!atual || gravando) return;
     if (pendente && pendente.rotulo === 'Imagem') return compartilharArquivo(pendente.blob, pendente.nome, pendente.rotulo);
-    statusEl.textContent = 'Gerando a imagem…';
+    statusEl.textContent = 'Gerando a imagem em 4K…';
+    await definirDuracaoDoCartao(atual);
     await prepararImagensDoCartao(atual);
-    const telaExport = document.createElement('canvas');
-    telaExport.width = W;
-    telaExport.height = H;
-    desenhar(telaExport.getContext('2d'), atual, DUR);
-    telaExport.toBlob((blob) => {
-      if (!blob) {
-        statusEl.textContent = 'Não consegui gerar a imagem neste navegador.';
-        return;
-      }
-      compartilharArquivo(blob, `eco-cartao-${atual}.png`, 'Imagem');
-    }, 'image/png');
+    let blob = await gerarPng(EXPORT_W / W);
+    let aviso = '';
+    let sufixo = '-4k';
+    if (!blob) {
+      blob = await gerarPng(FALLBACK_W / W);
+      aviso = 'Este aparelho não aguentou a imagem em 4K, então gerei em 1080x1920.';
+      sufixo = '';
+    }
+    if (!blob) {
+      statusEl.textContent = 'Não consegui gerar a imagem neste navegador.';
+      return;
+    }
+    compartilharArquivo(blob, `eco-cartao-${atual}${sufixo}.png`, 'Imagem', aviso);
   }
 
-  function tipoVideoSuportado() {
+  function tipoVideoSuportado(escala) {
     if (typeof MediaRecorder === 'undefined') return null;
-    const candidatos = [
-      'video/mp4;codecs=avc1.640028,mp4a.40.2',
-      'video/mp4',
-      'video/webm;codecs=vp9,opus',
-      'video/webm;codecs=vp8,opus',
-      'video/webm',
-    ];
+    const candidatos = escala > 1
+      ? [
+          'video/mp4;codecs=avc1.640034,mp4a.40.2', // H.264 nível 5.2 (4K)
+          'video/mp4;codecs=avc1.640033,mp4a.40.2', // H.264 nível 5.1 (4K)
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ]
+      : [
+          'video/mp4;codecs=avc1.640028,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ];
     return candidatos.find((tipo) => {
       try { return MediaRecorder.isTypeSupported(tipo); } catch { return false; }
     }) || null;
   }
 
-  async function compartilharVideo() {
+  function prepararGravacao(escala) {
+    const mime = tipoVideoSuportado(escala);
+    if (!mime) return null;
+    if (escala > 1 && navigator.deviceMemory && navigator.deviceMemory <= 2) return null;
+    const exportacao = criarCanvasExportacao(escala);
+    if (!exportacao || typeof exportacao.telaExport.captureStream !== 'function') return null;
+    try {
+      // Teste rápido de memória/área: alguns aparelhos aceitam criar o canvas
+      // 4K, mas falham ao desenhar ou capturar.
+      exportacao.g.fillRect(0, 0, 2, 2);
+      const streamVideo = exportacao.telaExport.captureStream(30);
+      const faixas = [...streamVideo.getVideoTracks()];
+      let destinoAudio = null;
+      if (somLigado) {
+        destinoAudio = Musica.criarDestinoStream();
+        if (destinoAudio) faixas.push(...destinoAudio.stream.getAudioTracks());
+      }
+      const gravador = new MediaRecorder(new MediaStream(faixas), {
+        mimeType: mime,
+        videoBitsPerSecond: escala > 1 ? 32000000 : 16000000,
+        audioBitsPerSecond: 192000,
+      });
+      return { ...exportacao, mime, gravador, destinoAudio };
+    } catch {
+      return null;
+    }
+  }
+
+  async function compartilharVideo(forcar1080, avisoPrevio) {
     if (!atual || gravando) return;
-    if (pendente && pendente.rotulo === 'Vídeo') return compartilharArquivo(pendente.blob, pendente.nome, pendente.rotulo);
-    const mime = tipoVideoSuportado();
-    const telaExport = document.createElement('canvas');
-    telaExport.width = W;
-    telaExport.height = H;
-    if (!mime || typeof telaExport.captureStream !== 'function') {
-      statusEl.textContent = 'Este navegador não grava vídeo do cartão. Compartilhe a imagem, que sai igualzinha no quadro final.';
+    if (!forcar1080 && pendente && pendente.rotulo === 'Vídeo') {
+      return compartilharArquivo(pendente.blob, pendente.nome, pendente.rotulo);
+    }
+    const cartao = atual;
+    gravando = true;
+    pedidoAnimacao += 1;
+    pararAnimacao();
+    Musica.parar();
+    atualizarControles();
+    statusEl.textContent = 'Preparando o vídeo…';
+    await definirDuracaoDoCartao(cartao);
+    await prepararImagensDoCartao(cartao);
+    if (atual !== cartao) {
+      gravando = false;
+      atualizarControles();
       return;
     }
-    await prepararImagensDoCartao(atual);
-    gravando = true;
-    atualizarControles();
-    pararAnimacao();
-    statusEl.textContent = somLigado ? 'Gravando o vídeo com a musiquinha…' : 'Gravando o vídeo (sem som, como você deixou)…';
 
-    const g = telaExport.getContext('2d');
-    const streamVideo = telaExport.captureStream(30);
-    const faixas = [...streamVideo.getVideoTracks()];
-    let destinoAudio = null;
-    if (somLigado) {
-      destinoAudio = Musica.criarDestinoStream();
-      if (destinoAudio) faixas.push(...destinoAudio.stream.getAudioTracks());
+    let aviso = avisoPrevio || '';
+    let gravacao = forcar1080 ? null : prepararGravacao(EXPORT_W / W);
+    if (!gravacao) {
+      if (!forcar1080) aviso = 'Este aparelho não aguentou gravar em 4K, então gerei em 1080x1920.';
+      gravacao = prepararGravacao(FALLBACK_W / W);
     }
-    const stream = new MediaStream(faixas);
-    let gravador;
-    try {
-      gravador = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9000000 });
-    } catch {
+    if (!gravacao) {
       gravando = false;
       atualizarControles();
       statusEl.textContent = 'Este navegador não grava vídeo do cartão. Compartilhe a imagem, que sai igualzinha no quadro final.';
       return;
     }
+
+    const { g, mime, gravador, destinoAudio, escala } = gravacao;
+    const rotuloQualidade = escala > 1 ? '4K' : '1080x1920';
     const pedacos = [];
+    let erroGravacao = null;
     gravador.ondataavailable = (e) => { if (e.data && e.data.size) pedacos.push(e.data); };
+    gravador.onerror = (e) => { erroGravacao = e.error || new Error('gravacao'); };
     const terminou = new Promise((resolve) => { gravador.onstop = resolve; });
 
+    desenhar(g, cartao, 0);
+    desenharPrevia(0);
+    statusEl.textContent = `Gerando vídeo em ${rotuloQualidade}… 0%`;
+    gravador.start(1000);
+    const comeco = performance.now();
     if (somLigado) {
-      const propria = musicaPropria(atual);
+      const propria = musicaPropria(cartao);
       let tocou = false;
       if (propria) tocou = await Musica.iniciarArquivo(propria, destinoAudio);
       if (!tocou) Musica.iniciar(climaAtual(), destinoAudio);
     }
-    gravador.start(250);
-    const comeco = performance.now();
-    await new Promise((resolve) => {
+
+    let quadros = 0;
+    let ultimoStatus = 0;
+    const resultado = await new Promise((resolve) => {
       const passo = (agora) => {
         const t = (agora - comeco) / 1000;
-        desenhar(g, atual, Math.min(t, DUR));
-        desenharPrevia(Math.min(t, DUR));
-        if (t < DUR + 0.35) requestAnimationFrame(passo);
-        else resolve();
+        quadros += 1;
+        desenhar(g, cartao, Math.min(t, duracaoAtual));
+        if (quadros % 3 === 0 || t >= duracaoAtual) desenharPrevia(Math.min(t, duracaoAtual));
+        if (agora - ultimoStatus >= 200 || t >= duracaoAtual) {
+          ultimoStatus = agora;
+          const pct = Math.min(100, Math.round((t / duracaoAtual) * 100));
+          statusEl.textContent = `Gerando vídeo em ${rotuloQualidade}… ${pct}% · ${Math.min(Math.round(t), Math.round(duracaoAtual))}s de ${Math.round(duracaoAtual)}s`;
+        }
+        if (erroGravacao) return resolve('erro');
+        // Se o 4K estiver engasgando de verdade, aborta cedo e refaz em
+        // 1080x1920 em vez de entregar um vídeo travado depois de 59s.
+        if (escala > 1 && t >= 4 && quadros / t < 10) return resolve('lento');
+        if (t < duracaoAtual) requestAnimationFrame(passo);
+        else resolve('ok');
       };
       requestAnimationFrame(passo);
     });
+
     Musica.parar();
-    gravador.stop();
+    try { gravador.stop(); } catch { /* já parou */ }
     await terminou;
     gravando = false;
     atualizarControles();
+
+    if (resultado === 'lento') {
+      statusEl.textContent = 'O 4K ficou pesado neste aparelho; gerando em 1080x1920…';
+      return compartilharVideo(true, 'Este aparelho não aguentou gravar em 4K, então gerei em 1080x1920.');
+    }
     const extensao = mime.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(pedacos, { type: mime.split(';')[0] });
-    if (!blob.size) {
+    if (resultado === 'erro' || !blob.size) {
+      if (escala > 1) {
+        statusEl.textContent = 'A gravação em 4K falhou neste aparelho; gerando em 1080x1920…';
+        return compartilharVideo(true, 'Este aparelho não aguentou gravar em 4K, então gerei em 1080x1920.');
+      }
       statusEl.textContent = 'A gravação saiu vazia neste navegador. Compartilhe a imagem, que sai igualzinha no quadro final.';
       return;
     }
-    await compartilharArquivo(blob, `eco-cartao-${atual}.${extensao}`, 'Vídeo');
+    const sufixo = escala > 1 ? '-4k' : '';
+    await compartilharArquivo(blob, `eco-cartao-${cartao}${sufixo}.${extensao}`, 'Vídeo', aviso);
   }
 
   window.EcoCartoes = { abrir, fechar };

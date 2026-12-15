@@ -230,8 +230,9 @@
   // Fotos de artistas vêm do Deezer (quadradas, padronizadas), com a Wikipedia de reserva;
   // capas de músicas e álbuns, da loja da Apple.
   // Só o nome é consultado — o histórico continua no navegador. Resultados ficam em cache local.
-  // v4: descarta capas/fotos trocadas que a busca antiga (primeiro resultado, sem conferir) guardou.
-  const CHAVE_IMAGENS = 'eco.imagens.v4';
+  // v5: capas grandes para o cartão 4K, busca ampliada (variações + Deezer)
+  // e descarte dos nulls que a v4 guardou para capas que existem (ERYS, Welcome to the Party).
+  const CHAVE_IMAGENS = 'eco.imagens.v5';
   let cacheImagens = null;
 
   function chaveImagem(x, entidade) {
@@ -285,26 +286,75 @@
     return 0;
   }
 
-  function buscarFotoDeezer(nome) {
+  function limparNomeBusca(s) {
+    return String(s || '')
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+      .replace(/\b(feat|ft|featuring)\b.*$/i, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function variantesNome(nome) {
+    const original = String(nome || '').trim();
+    const limpo = limparNomeBusca(original);
+    const antesDoTraco = limpo.split(/\s[-–—]\s/)[0].trim();
+    return [...new Set([limpo, original, antesDoTraco].filter(Boolean))];
+  }
+
+  function variantesArtista(artista) {
+    const original = String(artista || '').trim();
+    const primario = limparNomeBusca(original)
+      .split(/\s*(?:,|&|\bx\b|\bwith\b)\s*/i)[0]
+      .trim();
+    return [...new Set([primario, original].filter(Boolean))];
+  }
+
+  // Artista esperado pode vir creditado com convidados ("Diplo, French
+  // Montana & Lil Pump") ou o contrário; compara também só o nome principal.
+  function pontuarArtista(esperado, encontrado) {
+    if (!esperado) return 3;
+    let melhor = pontuarNome(esperado, encontrado);
+    for (const a of variantesArtista(esperado)) {
+      for (const b of variantesArtista(encontrado)) {
+        melhor = Math.max(melhor, pontuarNome(a, b));
+      }
+    }
+    return melhor;
+  }
+
+  function arteApple(url) {
+    // 1200px para a capa continuar nítida no cartão 4K.
+    return String(url || '').replace(/\d+x\d+bb/, '1200x1200bb').replace('100x100', '1200x1200');
+  }
+
+  function buscarDeezerJsonp(caminho, consulta, limite) {
     return new Promise((resolve) => {
       const cb = 'ecoDeezer' + Math.random().toString(36).slice(2);
       const script = document.createElement('script');
       const limpar = () => { delete window[cb]; script.remove(); };
-      const prazo = setTimeout(() => { limpar(); resolve(null); }, 8000);
+      const prazo = setTimeout(() => { limpar(); resolve([]); }, 8000);
       window[cb] = (dados) => {
         clearTimeout(prazo);
         limpar();
-        const lista = (dados && dados.data) || [];
-        // Só foto de quem tem exatamente esse nome — pegar o primeiro resultado
-        // trocava a foto quando o artista certo não era o primeiro da busca.
-        const exato = lista.find((a) => pontuarNome(nome, a.name) === 3);
-        resolve(exato ? exato.picture_medium || exato.picture_big || null : null);
+        resolve((dados && dados.data) || []);
       };
-      script.onerror = () => { clearTimeout(prazo); limpar(); resolve(null); };
+      script.onerror = () => { clearTimeout(prazo); limpar(); resolve([]); };
       script.src =
-        'https://api.deezer.com/search/artist?limit=5&output=jsonp&callback=' + cb + '&q=' + encodeURIComponent(nome);
+        'https://api.deezer.com/' + caminho + '?limit=' + (limite || 10) +
+        '&output=jsonp&callback=' + cb + '&q=' + encodeURIComponent(consulta);
       document.head.append(script);
     });
+  }
+
+  async function buscarFotoDeezer(nome) {
+    for (const variante of variantesArtista(nome)) {
+      const lista = await buscarDeezerJsonp('search/artist', variante, 10);
+      // Só foto de quem tem exatamente esse nome — pegar o primeiro resultado
+      // trocava a foto quando o artista certo não era o primeiro da busca.
+      const exato = lista.find((a) => pontuarNome(nome, a.name) === 3);
+      if (exato) return exato.picture_xl || exato.picture_big || exato.picture_medium || null;
+    }
+    return null;
   }
 
   async function buscarFotoArtista(nome) {
@@ -320,7 +370,7 @@
         const quem = ((d.description || '') + ' ' + (d.extract || '')).toLowerCase();
         if (quem && !/singer|musician|band|rapper|composer|songwriter|vocalist|guitarist|producer|\bdj\b|artist|duo|group/.test(quem)) continue;
         const fonte = d.thumbnail && d.thumbnail.source;
-        if (fonte) return fonte;
+        if (fonte) return fonte.replace(/\/\d+px-/, '/800px-');
       } catch {
         return null;
       }
@@ -342,45 +392,120 @@
     return null;
   }
 
-  async function buscarCapa(x, entidadePedida) {
+  function adicionarCandidata(candidatas, total, url) {
+    if (!url || candidatas.some((c) => c.url === url)) return;
+    candidatas.push({ total, url });
+    candidatas.sort((a, b) => b.total - a.total);
+  }
+
+  function pontuarCapa(x, ehAlbum, nomeItem, artistaItem) {
+    const pontosNome = pontuarNome(x.nome, nomeItem);
+    let pontosArtista = pontuarArtista(x.artista, artistaItem);
+    // Álbum de trilha/coletânea vem creditado a "Various Artists" na loja.
+    if (ehAlbum && pontosNome === 3 && /various|soundtrack|original/.test(normalizar(artistaItem))) pontosArtista = 2;
+    if (pontosNome < 2 || pontosArtista < 2) return 0;
+    if (pontosNome < 3 && pontosArtista < 3) return 0; // precisa de um lado exato
+    return pontosNome * 3 + pontosArtista * 2;
+  }
+
+  async function buscarCapaApple(x, ehAlbum, entidade, termo, pais, candidatas) {
+    try {
+      const r = await fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(termo)}&entity=${entidade}&limit=25&country=${pais}`
+      );
+      if (!r.ok) return;
+      const d = await r.json();
+      for (const item of d.results || []) {
+        if (!item.artworkUrl100) continue;
+        // Álbum buscado como música (e vice-versa): confere coleção e faixa.
+        const nomes = ehAlbum
+          ? [item.collectionName, item.trackName]
+          : [item.trackName, item.collectionName];
+        const total = Math.max(...nomes.map((nome) => pontuarCapa(x, ehAlbum, nome, item.artistName)));
+        if (total) adicionarCandidata(candidatas, total + (entidade === (ehAlbum ? 'album' : 'song') ? 1 : 0), arteApple(item.artworkUrl100));
+      }
+    } catch {
+      /* tenta a próxima busca */
+    }
+  }
+
+  async function buscarCapaDeezer(x, ehAlbum, candidatas) {
+    const nome = variantesNome(x.nome)[0];
+    const artista = variantesArtista(x.artista)[0] || '';
+    const campo = ehAlbum ? 'album' : 'track';
+    const consultas = [
+      artista ? `artist:"${artista}" ${campo}:"${nome}"` : `${campo}:"${nome}"`,
+      `${nome} ${artista}`.trim(),
+      `${artista} ${nome}`.trim(),
+    ];
+    for (const consulta of [...new Set(consultas)]) {
+      const lista = await buscarDeezerJsonp('search/' + campo, consulta, 10);
+      for (const item of lista) {
+        const total = pontuarCapa(x, ehAlbum, item.title, item.artist && item.artist.name);
+        if (!total) continue;
+        const arte = ehAlbum
+          ? item.cover_xl || item.cover_big || item.cover_medium
+          : item.album && (item.album.cover_xl || item.album.cover_big || item.album.cover_medium);
+        adicionarCandidata(candidatas, total, arte);
+      }
+      if (candidatas.length && candidatas[0].total >= 13) break;
+    }
+  }
+
+  // Capas de músicas e álbuns: Apple BR/US com variações do nome (sem feat.,
+  // sem parênteses, artista principal), entidade cruzada (álbum x música) e
+  // Deezer de reserva. Só aceita match confiável de nome+artista normalizados;
+  // sem match, fica a letrinha. Devolve candidatas ordenadas para o cartão
+  // poder tentar outra fonte se uma imagem falhar no canvas (CORS).
+  async function buscarCapaCandidatas(x, entidadePedida, ampliada) {
     const ehAlbum = (entidadePedida || estado.entidade) === 'albuns';
-    const entidade = ehAlbum ? 'album' : 'song';
-    const termo = encodeURIComponent((x.nome + ' ' + (x.artista || '')).trim());
-    // Antes pegava o primeiro resultado sem conferir: vinha capa de outra música,
-    // de cover ou de outro artista. Agora só aceita resultado cujo nome E artista
-    // batem com o esperado; sem match, fica a letrinha. Tenta BR e depois US,
-    // porque trilha sonora e lançamento japonês costumam só existir na loja de lá.
-    let melhor = null;
+    const primaria = ehAlbum ? 'album' : 'song';
+    const alternativa = ehAlbum ? 'song' : 'album';
+    const nomes = variantesNome(x.nome);
+    const artistas = variantesArtista(x.artista);
+    const termos = [...new Set([
+      `${nomes[0]} ${artistas[0] || ''}`.trim(),
+      `${nomes[1] || nomes[0]} ${artistas[1] || artistas[0] || ''}`.trim(),
+      `${artistas[0] || ''} ${nomes[0]}`.trim(),
+      nomes[0],
+    ].filter(Boolean))];
+    const candidatas = [];
+    const exata = () => candidatas.length && candidatas[0].total >= 14;
+
     for (const pais of ['BR', 'US']) {
-      try {
-        const r = await fetch(`https://itunes.apple.com/search?term=${termo}&entity=${entidade}&limit=10&country=${pais}`);
-        if (!r.ok) continue;
-        const d = await r.json();
-        for (const item of d.results || []) {
-          if (!item.artworkUrl100) continue;
-          const nomeItem = ehAlbum ? item.collectionName : item.trackName;
-          const pontosNome = pontuarNome(x.nome, nomeItem);
-          let pontosArtista = x.artista ? pontuarNome(x.artista, item.artistName) : 3;
-          // Álbum de trilha/coletânea vem creditado a "Various Artists" na loja.
-          if (ehAlbum && pontosNome === 3 && /various|soundtrack|original/.test(normalizar(item.artistName))) pontosArtista = 2;
-          if (pontosNome < 2 || pontosArtista < 2) continue;
-          const total = pontosNome * 2 + pontosArtista;
-          if (!melhor || total > melhor.total) melhor = { total, arte: item.artworkUrl100 };
-        }
-        if (melhor && melhor.total >= 9) break; // nome e artista exatos: não precisa da outra loja
-      } catch {
-        /* tenta a próxima loja */
+      await buscarCapaApple(x, ehAlbum, primaria, termos[0], pais, candidatas);
+      if (exata() && !ampliada) return candidatas.map((c) => c.url);
+    }
+    for (const termo of termos.slice(1, 3)) {
+      for (const pais of ['BR', 'US']) {
+        await buscarCapaApple(x, ehAlbum, primaria, termo, pais, candidatas);
+        if (exata() && !ampliada) return candidatas.map((c) => c.url);
       }
     }
-    return melhor ? melhor.arte.replace('100x100', '200x200') : null;
+    // Álbum que só aparece como faixa, música que só aparece pelo álbum etc.
+    for (const pais of ['BR', 'US']) {
+      await buscarCapaApple(x, ehAlbum, alternativa, termos[0], pais, candidatas);
+      if (exata() && !ampliada) return candidatas.map((c) => c.url);
+    }
+    await buscarCapaDeezer(x, ehAlbum, candidatas);
+    if (!candidatas.length) {
+      await buscarCapaApple(x, ehAlbum, primaria, termos[termos.length - 1], 'US', candidatas);
+    }
+    return candidatas.map((c) => c.url);
+  }
+
+  async function buscarCapa(x, entidadePedida) {
+    const candidatas = await buscarCapaCandidatas(x, entidadePedida, false);
+    return candidatas[0] || null;
   }
 
   function aplicarImagem(chave, url) {
-    if (!url) return;
+    const fonte = Array.isArray(url) ? url[0] : url;
+    if (!fonte) return;
     for (const caixa of document.querySelectorAll('[data-imagem]')) {
       if (caixa.dataset.imagem !== chave || caixa.querySelector('img')) continue;
       const img = document.createElement('img');
-      img.src = url;
+      img.src = fonte;
       img.alt = '';
       img.loading = 'lazy';
       const letra = caixa.textContent;
@@ -648,14 +773,18 @@
   // ---------- cartões compartilháveis ----------
   // A coleção animada vive em cartoes.js; aqui só montamos os dados reais e
   // resolvemos as imagens com o mesmo match v4 dos Favoritos.
-  async function buscarImagemCartao(item, tipo) {
+  async function buscarImagemCartao(item, tipo, forcar) {
     const cache = lerCacheImagens();
     const chave = chaveImagem(item, tipo);
-    if (chave in cache) return cache[chave];
-    const url = tipo === 'artistas' ? await buscarFotoArtista(item.nome) : await buscarCapa(item, tipo);
-    cache[chave] = url;
-    salvarCacheImagens();
-    return url;
+    if (!forcar && cache[chave]) return cache[chave];
+    const candidatas = tipo === 'artistas'
+      ? [await buscarFotoArtista(item.nome)].filter(Boolean)
+      : await buscarCapaCandidatas(item, tipo, Boolean(forcar));
+    if (candidatas.length) {
+      cache[chave] = candidatas;
+      salvarCacheImagens();
+    }
+    return candidatas;
   }
 
   function abrirCartoes() {
