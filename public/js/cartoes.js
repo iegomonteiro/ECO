@@ -26,6 +26,13 @@
   let inicioAnim = 0;
   const imagens = new Map(); // chave -> { img: HTMLImageElement|null, pronto: bool }
 
+  // Músicas produzidas pelo Iego, uma por cartão. Para plugar as próximas,
+  // basta salvar o arquivo em public/audio/ e acrescentar a linha aqui:
+  // artistas: 'audio/artistas.mp3', musicas: 'audio/musicas.mp3', etc.
+  const MUSICAS_PROPRIAS = {
+    resumo: 'audio/resumo.mp3', // "The Quiet Inventory", produzida pelo Iego
+  };
+
   const DEFINICOES = [
     { id: 'resumo', rotulo: 'Resumo', clima: 'calmo' },
     { id: 'artistas', rotulo: 'Artistas', clima: 'animado' },
@@ -512,6 +519,11 @@
     let proximoTempo = 0;
     let climaAtual = 'calmo';
     let destinoExtra = null;
+    let saida = null; // compressor, ponto de saída comum
+    let fonteArquivo = null; // BufferSource da música própria tocando
+    let ganhoArquivo = null;
+    let pedidoArquivo = 0; // token contra corridas ao trocar de cartão
+    const buffers = new Map(); // url -> Promise<AudioBuffer>
 
     const NOTA = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
     // Acordes em MIDI: [raiz, terça, quinta]
@@ -529,6 +541,7 @@
       ctx = new AC();
       const compressor = ctx.createDynamicsCompressor();
       compressor.connect(ctx.destination);
+      saida = compressor;
       master = ctx.createGain();
       master.gain.value = 0;
       master.connect(compressor);
@@ -634,6 +647,22 @@
       if (timer) clearInterval(timer);
       timer = 0;
       tocando = false;
+      pedidoArquivo += 1;
+      if (fonteArquivo) {
+        const fonte = fonteArquivo;
+        const ganho = ganhoArquivo;
+        fonteArquivo = null;
+        // ganhoArquivo fica para o parar() desconectar do destino da gravação.
+        if (ctx && ganho) {
+          const agora = ctx.currentTime;
+          ganho.gain.cancelScheduledValues(agora);
+          ganho.gain.setValueAtTime(ganho.gain.value, agora);
+          ganho.gain.linearRampToValueAtTime(0, agora + (imediato ? 0.08 : 0.45));
+          setTimeout(() => { try { fonte.stop(); } catch { /* já parou */ } }, imediato ? 120 : 550);
+        } else {
+          try { fonte.stop(); } catch { /* já parou */ }
+        }
+      }
       if (!ctx || !master) return;
       const agora = ctx.currentTime;
       master.gain.cancelScheduledValues(agora);
@@ -642,12 +671,78 @@
       if (destinoExtra) {
         const destino = destinoExtra;
         destinoExtra = null;
-        setTimeout(() => { try { master.disconnect(destino); } catch { /* já desconectado */ } }, 600);
+        setTimeout(() => {
+          try { master.disconnect(destino); } catch { /* já desconectado */ }
+          if (ganhoArquivo) try { ganhoArquivo.disconnect(destino); } catch { /* já desconectado */ }
+        }, 600);
       }
+    }
+
+    function carregarBuffer(url) {
+      if (!buffers.has(url)) {
+        buffers.set(url, (async () => {
+          let dados;
+          if (url === 'audio/resumo.mp3' && window.ECO_MUSICA_RESUMO) {
+            const bin = atob(window.ECO_MUSICA_RESUMO);
+            dados = new ArrayBuffer(bin.length);
+            const bytes = new Uint8Array(dados);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          } else {
+            const resposta = await fetch(url);
+            if (!resposta.ok) throw new Error('audio ' + resposta.status);
+            dados = await resposta.arrayBuffer();
+          }
+          return ctx.decodeAudioData(dados);
+        })());
+        // Falha não fica em cache: próxima tentativa pode dar certo.
+        buffers.get(url).catch(() => buffers.delete(url));
+      }
+      return buffers.get(url);
+    }
+
+    // Pré-carrega sem tocar, para a prévia começar junto com a animação.
+    function prepararArquivo(url) {
+      if (!garantirCtx()) return;
+      carregarBuffer(url).catch(() => { /* fallback é a sintetizada */ });
+    }
+
+    // Toca a música própria; devolve false se não der (aí entra a sintetizada).
+    async function iniciarArquivo(url, destino) {
+      if (!garantirCtx()) return false;
+      parar(true);
+      const pedido = pedidoArquivo;
+      destinoExtra = destino || null;
+      if (ctx.state === 'suspended') ctx.resume();
+      let buffer;
+      try {
+        buffer = await carregarBuffer(url);
+      } catch {
+        return false;
+      }
+      if (pedido !== pedidoArquivo) return false; // trocaram de cartão no meio
+      const fonte = ctx.createBufferSource();
+      fonte.buffer = buffer;
+      const ganho = ctx.createGain();
+      const agora = ctx.currentTime;
+      ganho.gain.setValueAtTime(0, agora);
+      ganho.gain.linearRampToValueAtTime(0.9, agora + 0.4);
+      fonte.connect(ganho);
+      ganho.connect(saida);
+      if (destinoExtra) ganho.connect(destinoExtra);
+      fonte.onended = () => {
+        if (fonteArquivo === fonte) { fonteArquivo = null; ganhoArquivo = null; tocando = false; }
+      };
+      fonteArquivo = fonte;
+      ganhoArquivo = ganho;
+      tocando = true;
+      fonte.start();
+      return true;
     }
 
     return {
       iniciar,
+      iniciarArquivo,
+      prepararArquivo,
       parar,
       criarDestinoStream() {
         if (!garantirCtx()) return null;
@@ -668,6 +763,11 @@
   let btnRepetir = null;
   let btnSom = null;
   let segClima = null;
+  let notaEl = null;
+
+  function musicaPropria(id) {
+    return MUSICAS_PROPRIAS[id] || null;
+  }
 
   function climaAtual() {
     if (climaEscolhido) return climaEscolhido;
@@ -725,7 +825,7 @@
       el('div', { class: 'cartoes-controles' }, btnRepetir, segClima, btnSom),
       el('div', { class: 'cartoes-acoes' }, btnVideo, btnImagem),
       statusEl,
-      el('p', { class: 'cartoes-nota' }, 'Vídeo vertical com musiquinha gerada no navegador, sem direitos autorais. Toque em compartilhar e escolha o Instagram.')
+      (notaEl = el('p', { class: 'cartoes-nota' }, 'Vídeo vertical com musiquinha gerada no navegador, sem direitos autorais. Toque em compartilhar e escolha o Instagram.'))
     );
     document.body.append(fundo, folha);
     document.addEventListener('keydown', (e) => {
@@ -741,6 +841,13 @@
     btnSom.setAttribute('aria-pressed', String(somLigado));
     for (const b of chipsCaixa.querySelectorAll('[data-cartao]')) {
       b.setAttribute('aria-pressed', String(b.dataset.cartao === atual));
+    }
+    const propria = musicaPropria(atual);
+    if (segClima) segClima.style.display = propria ? 'none' : '';
+    if (notaEl) {
+      notaEl.textContent = propria
+        ? 'Vídeo vertical com a música produzida pelo Iego para este cartão. Toque em compartilhar e escolha o Instagram.'
+        : 'Vídeo vertical com musiquinha gerada no navegador, sem direitos autorais. Toque em compartilhar e escolha o Instagram.';
     }
     btnVideo.disabled = gravando;
     btnImagem.disabled = gravando;
@@ -768,8 +875,17 @@
       desenharPrevia(DUR);
       return;
     }
-    if (somLigado) Musica.iniciar(climaAtual());
-    else Musica.parar();
+    if (somLigado) {
+      const propria = musicaPropria(atual);
+      if (propria) {
+        const cartao = atual;
+        Musica.iniciarArquivo(propria).then((ok) => {
+          if (!ok && somLigado && atual === cartao && !gravando) Musica.iniciar(climaAtual());
+        });
+      } else {
+        Musica.iniciar(climaAtual());
+      }
+    } else Musica.parar();
     inicioAnim = performance.now();
     const passo = (agora) => {
       const t = (agora - inicioAnim) / 1000;
@@ -782,6 +898,8 @@
 
   function selecionar(id) {
     atual = id;
+    const propria = musicaPropria(id);
+    if (propria) Musica.prepararArquivo(propria);
     limparPendente();
     statusEl.textContent = '';
     atualizarControles();
@@ -948,7 +1066,12 @@
     gravador.ondataavailable = (e) => { if (e.data && e.data.size) pedacos.push(e.data); };
     const terminou = new Promise((resolve) => { gravador.onstop = resolve; });
 
-    if (somLigado) Musica.iniciar(climaAtual(), destinoAudio);
+    if (somLigado) {
+      const propria = musicaPropria(atual);
+      let tocou = false;
+      if (propria) tocou = await Musica.iniciarArquivo(propria, destinoAudio);
+      if (!tocou) Musica.iniciar(climaAtual(), destinoAudio);
+    }
     gravador.start(250);
     const comeco = performance.now();
     await new Promise((resolve) => {
