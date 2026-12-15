@@ -240,11 +240,18 @@
     g.restore();
   }
 
-  // Logo Equaliza: E de equalizador + CO. (base = linha de base das maiusculas)
+  // Logo Equaliza: E de equalizador + CO., nas mesmas proporcoes da home
+  // (.marca 44px em ~390 de largura; simbolo com .74em de altura, gap de
+  // .015em e CO com letter-spacing de -.045em). No cartao de 1080 de
+  // largura isso da fonte de 116px: simbolo de ~86x83 e logo total de
+  // ~255px de largura. A escala e igual em x/y; a previa (720x1280) e a
+  // exportacao 4K (2160x3840) so multiplicam o mesmo desenho logico.
   function desenharLogo(g, x, base) {
-    const alt = 34; // altura das maiusculas
-    const esc = alt / 64;
-    const y = base - alt;
+    const tamFonte = 116;
+    const altSimbolo = tamFonte * 0.74;
+    const esc = altSimbolo / 64;
+    const cap = tamFonte * 0.716; // altura das maiusculas da Inter
+    const y = base - cap - (altSimbolo - cap) / 2;
     const barra = (bx, by, bw, bh, cor) => {
       g.fillStyle = cor;
       caminhoRedondo(g, x + bx * esc, y + by * esc, bw * esc, bh * esc, (bh / 2) * esc);
@@ -265,12 +272,15 @@
     barra(17, 52, 20, 11, '#ffffff');
     barra(41, 52, 12, 11, '#6f7a72');
     ponto(58, 57.5, 4, MENTA);
-    g.font = fonte(800, 46);
+    g.font = fonte(800, tamFonte);
     g.fillStyle = '#ffffff';
-    const tx = x + 62 * esc - 3;
+    if ('letterSpacing' in g) g.letterSpacing = `${(-0.045 * tamFonte).toFixed(1)}px`;
+    const tx = x + 62 * esc + tamFonte * 0.015;
     g.fillText('CO', tx, base);
+    const larguraCO = g.measureText('CO').width;
     g.fillStyle = MENTA;
-    g.fillText('.', tx + g.measureText('CO').width + 2, base);
+    g.fillText('.', tx + larguraCO + 2, base);
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
   }
 
   function fundoEChrome(g, t, kicker) {
@@ -291,17 +301,17 @@
     const s = surge(t, 0, 0.6);
     g.save();
     g.globalAlpha = s.a;
-    desenharLogo(g, MARGEM, 152 + s.dy);
+    desenharLogo(g, MARGEM, 182 + s.dy);
     g.fillStyle = APAGADO;
     g.font = fonte(500, 30);
     g.textAlign = 'right';
-    g.fillText(dados.periodo || '', W - MARGEM, 152 + s.dy);
+    g.fillText(dados.periodo || '', W - MARGEM, 182 + s.dy);
     g.textAlign = 'left';
     if (kicker) {
       g.fillStyle = MENTA;
       g.font = fonte(600, 30);
       if ('letterSpacing' in g) g.letterSpacing = '6px';
-      g.fillText(kicker.toUpperCase(), MARGEM, 268 + s.dy);
+      g.fillText(kicker.toUpperCase(), MARGEM, 296 + s.dy);
       if ('letterSpacing' in g) g.letterSpacing = '0px';
     }
     g.restore();
