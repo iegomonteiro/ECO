@@ -254,7 +254,10 @@
     const y = base - cap - (altSimbolo - cap) / 2;
     const barra = (bx, by, bw, bh, cor) => {
       g.fillStyle = cor;
-      caminhoRedondo(g, x + bx * esc, y + by * esc, bw * esc, bh * esc, (bh / 2) * esc);
+      // Raio = metade do lado MENOR, como o rx=5.5 do SVG da home. Usar
+      // bh/2 deformava a barra vertical (11x64) num swoosh, pois o raio
+      // (32) passava da largura e o arcTo curvava a barra inteira.
+      caminhoRedondo(g, x + bx * esc, y + by * esc, bw * esc, bh * esc, (Math.min(bw, bh) / 2) * esc);
       g.fill();
     };
     const ponto = (cx, cy, r, cor) => {
